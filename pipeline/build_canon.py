@@ -246,7 +246,14 @@ def main() -> int:
             written += 1
     write_titles()
     write_index()
+    from apply_less_exotic import apply_tree  # noqa: E402
+
+    swapped = apply_tree()
     print(f"chapters {written}", file=sys.stderr)
+    print(
+        f"less-exotic {sum(' edit ' in f' {line}' for line in swapped)}",
+        file=sys.stderr,
+    )
     return 0
 
 

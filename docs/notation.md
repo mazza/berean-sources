@@ -1,6 +1,6 @@
 # Greek notation
 
-The Greek text is the Berean Greek Bible (BGB). Its base is Nestle 1904. Berean prints an inline apparatus for words and for word order. This edition keeps one reading in the line and records the rest as notes.
+The Greek text is the Berean Greek Bible (BGB). Its base is Nestle 1904. Berean prints an inline apparatus for words and for word order. This edition keeps one reading in the line and records the rest as notes. `pipeline/apply_less_exotic.py`, called at the end of `build_canon.py`, moves a Byzantine or Textus Receptus reading quoted in a footnote into the line and leaves the Nestle wording in the note. The less familiar critical reading stays out of the line. Clauses the early manuscripts lack stay in the line when the note already says so. The Hebrew line is the Masoretic text and is not changed.
 
 ## Abbreviations
 
