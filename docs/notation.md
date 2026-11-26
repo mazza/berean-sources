@@ -99,4 +99,4 @@ A mark at the end of a paragraph quotes the first Greek word of the next line. A
 
 ## Where the notes come from
 
-`pipeline/greek_docx_to_markdown.py` reads `prepared/_work/bgb-edited.docx` and writes the footnotes with the sentences above. `pipeline/build_canon.py` then gives each note its chapter letter and calls `apply_less_exotic.py`. That last step rewrites only the notes whose Byzantine or Textus Receptus reading it moved into the line. `prepared/` is left unchanged. The bracket legend Berean publishes with the Greek text is at [greekbible.org](https://greekbible.org/).
+`pipeline/greek_docx_to_markdown.py` reads `prepared/_work/bgb-edited.docx` and writes the footnotes with the sentences above. `pipeline/build_canon.py` then gives each note its chapter letter and calls `apply_less_exotic.py`. That step rewrites only the notes whose Byzantine or Textus Receptus reading it moved into the line, and it leaves a red saying's span closed around the words it adds. `apply_red_speech.py` then keeps each red span inside one verse. `prepared/` is left unchanged. The bracket legend Berean publishes with the Greek text is at [greekbible.org](https://greekbible.org/).

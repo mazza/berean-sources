@@ -198,11 +198,76 @@ def check_stage(errors: list[str], key: str) -> None:
             errors.append(f"{path_text}: bytes {actual}, manifest {size}")
 
 
+RED_OPEN = '<span style="color:#FF0000">'
+RED_CLOSE = "</span>"
+# Narrator asides that stay outside the red saying.
+NARRATOR_IN_RED = (
+    "Εἶπεν δέ “",
+    "οὐχ ὅτι ἐκ τοῦ Μωϋσέως ἐστὶν ἀλλ’ ἐκ τῶν πατέρων",
+    "ὁ ἀναγινώσκων νοείτω",
+)
+
+
+def check_red_spans(errors: list[str]) -> None:
+    """A red span stays inside one verse and does not color the verse number."""
+    for book in BOOKS:
+        if book.lang != "grc":
+            continue
+        folder = CANON / book.folder
+        for path in sorted(folder.glob("*.md"), key=lambda item: int(item.stem)):
+            text = path.read_text(encoding="utf-8")
+            where = f"{book.folder}/{path.name}"
+            stack: list[tuple[str, int | None]] = []
+            verse: int | None = None
+            i = 0
+            while i < len(text):
+                if text.startswith(RED_OPEN, i):
+                    if stack and stack[-1][0] == "red":
+                        errors.append(f"{where}: nested red span in verse {verse}")
+                    stack.append(("red", verse))
+                    i += len(RED_OPEN)
+                    continue
+                if text.startswith(RED_CLOSE, i):
+                    if not stack:
+                        errors.append(f"{where}: extra </span> in verse {verse}")
+                    else:
+                        kind, opened = stack.pop()
+                        if kind == "red" and opened is not None and verse is not None and opened != verse:
+                            errors.append(
+                                f"{where}: red span opens in verse {opened} and closes in {verse}"
+                            )
+                    i += len(RED_CLOSE)
+                    continue
+                match = re.match(r"<span\b[^>]*>", text[i:])
+                if match:
+                    stack.append(("other", verse))
+                    i += match.end()
+                    continue
+                match = re.match(r"\*\*(\d+)\*\*", text[i:])
+                if match:
+                    if any(kind == "red" for kind, _opened in stack):
+                        errors.append(f"{where}: verse {match.group(1)} is inside a red span")
+                    verse = int(match.group(1))
+                    i += match.end()
+                    continue
+                i += 1
+            if any(kind == "red" for kind, _opened in stack):
+                errors.append(f"{where}: red span still open at the end of the chapter")
+            for line in text.splitlines():
+                if line.startswith("[^"):
+                    continue
+                for inner in re.findall(RED_OPEN + r"(.*?)" + RED_CLOSE, line):
+                    for phrase in NARRATOR_IN_RED:
+                        if phrase in inner:
+                            errors.append(f"{where}: narrator inside red ({phrase[:24]})")
+
+
 def main() -> int:
     errors: list[str] = []
     check_stage(errors, "archive")
     check_stage(errors, "prepared")
     extra_count = check_extras(errors)
+    check_red_spans(errors)
     limits = load_limits()
     index = (ROOT / "CANON.md").read_text(encoding="utf-8")
     titles = (ROOT / "front" / "titles.md").read_text(encoding="utf-8")

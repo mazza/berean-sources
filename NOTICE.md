@@ -14,7 +14,7 @@ the reading text.
 
 Verses listed in `pipeline/critical_verses.tsv` are included in the Greek
 chapters so the reading is complete. They are not a silent change: each one
-has a footnote. `pipeline/apply_less_exotic.py`, called at the end of
+has a footnote. `pipeline/apply_less_exotic.py`, called from
 `build_canon.py`, makes a second footnoted departure: a Byzantine or Textus
 Receptus reading already quoted in a note moves into the Greek line, and the
 note records the Nestle wording. `prepared/` stays the Nestle extraction.

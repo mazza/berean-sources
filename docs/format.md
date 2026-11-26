@@ -25,7 +25,9 @@ book code. `CC` is the chapter, two digits (`01.md`). Psalms (`19-PSA`)
 uses three digits (`001.md` through `150.md`) because that book has 150
 chapters. Nothing in `canon/` is edited by hand.
 
-`build_canon.py` calls `apply_less_exotic.py` after the chapters are written. That is the only step that changes a Greek word in `canon/`. A Byzantine or Textus Receptus reading moves into the line when the footnote already quotes it and the join does not have to be guessed. The same note then quotes the Nestle wording that left the line. A note that says the early manuscripts lack a clause does not remove the clause. Running the step again changes nothing. `prepared/greek-nt.md` stays the Nestle extraction, so rebuilding the chapters repeats the edit. The Hebrew chapters are not opened.
+`build_canon.py` calls `apply_less_exotic.py` after the chapters are written. That is the only step that changes a Greek word in `canon/`. A Byzantine or Textus Receptus reading moves into the line when the footnote already quotes it and the join does not have to be guessed. The same note then quotes the Nestle wording that left the line. A note that says the early manuscripts lack a clause does not remove the clause. Words added on a red saying stay inside that span, and the span's closing tag is kept. Running the step again changes nothing. `prepared/greek-nt.md` stays the Nestle extraction, so rebuilding the chapters repeats the edit. The Hebrew chapters are not opened.
+
+`apply_red_speech.py` runs next. It does not change a Greek word. A red span closes before a verse number and, when the saying continues, opens again after that number. It also closes at the end of the chapter. The narrator stays outside the span in Luke 15:11 (`Εἶπεν δέ`), John 7:22 (the parenthesis), and Matthew 24:15 and Mark 13:14 (`ὁ ἀναγινώσκων νοείτω`).
 
 ## Path
 
@@ -39,7 +41,7 @@ URL in manifest.json
     pipeline/greek_docx_to_markdown.py
   → prepared/
   → pipeline/build_canon.py
-      (then apply_less_exotic.py, on the Greek chapters only)
+      (then apply_less_exotic.py and apply_red_speech.py, on the Greek chapters only)
   → canon/
   → pipeline/build_bible.py [--original] [--testament ot|nt] [--output PATH]
   → dist/

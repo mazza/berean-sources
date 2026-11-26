@@ -15,6 +15,11 @@ clauses are the restored verses, including John 7:53–8:11 and Mark
 The Hebrew chapters stay the Masoretic text. A New Testament quotation
 of the Old Testament is not rewritten toward the Hebrew. Word-order
 notes, compound-word notes, and English glosses stay as printed.
+
+A red span that already wraps the saying stays wrapped. Words added at
+a footnote are placed inside that span, and a closing tag that sat
+between the edited words and the footnote is kept. ``apply_red_speech.py``
+then keeps each span inside one verse.
 """
 
 from __future__ import annotations
@@ -28,6 +33,9 @@ CANON = ROOT / "canon"
 NOTE_RE = re.compile(r"^\[\^([^\]]+)\]:\s*(.*)$")
 TAG_RE = re.compile(r"<[^>]+>")
 CALL_RE = re.compile(r"\[\^[^\]]+\]")
+RED_OPEN = '<span style="color:#FF0000">'
+RED_CLOSE = "</span>"
+KEPT_MARKUP_RE = re.compile(r"<[^>]+>|\[\^[^\]]+\]")
 GREEK_RE = re.compile(r"[\u0370-\u03FF\u1F00-\u1FFF]")
 ALREADY = re.compile(r"many early MSS lack|Also attested in|Attested in", re.I)
 NT_BOOK = re.compile(r"4[1-9]|[5-6][0-9]")
@@ -172,6 +180,39 @@ def _tidy(text: str) -> str:
     return text
 
 
+def _markup(text: str) -> str:
+    """Tags and footnote calls. The words around them are not copied."""
+    return "".join(KEPT_MARKUP_RE.findall(text))
+
+
+def _trailing_red_close(text: str) -> int | None:
+    """Index of a red ``</span>`` that ends ``text``, aside from whitespace."""
+    close_at = text.rfind(RED_CLOSE)
+    if close_at == -1 or text[close_at + len(RED_CLOSE) :].strip():
+        return None
+    stack: list[str] = []
+    i = 0
+    while i < close_at:
+        if text.startswith(RED_OPEN, i):
+            stack.append("red")
+            i += len(RED_OPEN)
+            continue
+        if text.startswith(RED_CLOSE, i):
+            if stack:
+                stack.pop()
+            i += len(RED_CLOSE)
+            continue
+        match = re.match(r"<span\b[^>]*>", text[i:])
+        if match:
+            stack.append("other")
+            i += match.end()
+            continue
+        i += 1
+    if not stack or stack[-1] != "red":
+        return None
+    return close_at
+
+
 def _split_tail(tokens: list[str]) -> tuple[list[str], str]:
     """Variant words, then the clause punctuation and what follows it."""
     head: list[str] = []
@@ -201,6 +242,27 @@ def apply_phrase(verse: str, ident: str, kind: str, phrase: str) -> tuple[str, s
         inserted = " ".join(words(phrase)[suffix:]) if suffix else phrase
         if not inserted:
             return None
+        # The footnote sits on a red saying. The added words belong in it.
+        close_at = _trailing_red_close(before)
+        if close_at is not None:
+            head = before[:close_at].rstrip()
+            return (
+                _tidy(head + " " + inserted + RED_CLOSE + marker + after),
+                f"NE does not include {inserted}.",
+            )
+        if after.lstrip().startswith(RED_OPEN):
+            return (
+                _tidy(
+                    before.rstrip()
+                    + " "
+                    + RED_OPEN
+                    + inserted
+                    + RED_CLOSE
+                    + marker
+                    + after
+                ),
+                f"NE does not include {inserted}.",
+            )
         return (
             _tidy(before.rstrip() + " " + inserted + " " + marker + after),
             f"NE does not include {inserted}.",
@@ -238,15 +300,21 @@ def apply_phrase(verse: str, ident: str, kind: str, phrase: str) -> tuple[str, s
         if found:
             mark = found.group(0)
             nestle_words[-1] = nestle_words[-1][: -len(mark)]
+    # ``raw_span`` stops before a tag that follows the shared words, so the
+    # closing red span lives in this tail. Keep the tag. The replaced words
+    # are the Nestle reading and stay in the note.
+    tags = _markup(before[cut_end:])
     new_before = before[:cut_end].rstrip()
     if rest:
         new_before += " " + rest
     new_before += mark
     if kept:
         new_before += " " + kept
+    new_before += tags
+    joiner = "" if new_before.endswith(">") else " "
     nestle = " ".join(word for word in nestle_words if word)
     note = f"NE reads {nestle}." if nestle else f"NE does not include {rest}."
-    return _tidy(new_before + " " + marker + after), note
+    return _tidy(new_before + joiner + marker + after), note
 
 
 def _suffix_words(before: str, phrase: str) -> int:
