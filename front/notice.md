@@ -9,15 +9,21 @@ Berean Greek Bible, or the Berean Interlinear Bible.
 
 The Hebrew and Aramaic Old Testament is the text Berean distributes in their
 tables, in the Westminster Leningrad Codex tradition, with English verse labels.
-The Greek New Testament is the Berean Greek Bible, whose base text is Nestle 1904. Where that base and a Byzantine or Textus Receptus note disagree, the chapter line keeps the latter and the note records the Nestle reading.
+The Greek New Testament is the Berean Greek Bible, whose base text is Nestle
+1904. Where a footnote quotes a Byzantine or Textus Receptus reading and that
+reading can be joined at the footnote, the chapter line keeps it and the note
+records the Nestle wording. A note that says the early manuscripts lack a
+clause does not remove the clause. The Hebrew line is not changed.
+
 Verses widely printed in the Byzantine and Textus Receptus traditions, and absent
 from that critical base, are included in the chapter text for completeness.
 Each of those verses keeps a footnote that says where it is attested and that
 many early manuscripts lack it. The list is `pipeline/critical_verses.tsv`.
 
 Berean ask that works which vary from their official text not use the Berean
-name. This text varies in that one way. The name here only identifies the CC0
-source, and the pages above say that this is not their official text.
+name. This text varies in the two ways named above. The name here only
+identifies the CC0 source, and the pages above say that this is not their
+official text.
 
 <!--
 The printed downloads have no page-number index to reproduce. A reading index

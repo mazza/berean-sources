@@ -3,8 +3,11 @@
 
 Reads prepared/hebrew-ot.md and prepared/greek-nt.md. Those files are
 written by the extraction scripts from archive/bsb_tables.tsv and
-archive/bgb.docx. This script does not edit the Hebrew or Greek words.
-It only:
+archive/bgb.docx. This script does not edit those files and does not
+edit a Hebrew word. After the chapters are written it calls
+apply_less_exotic.py, which may move a Byzantine or Textus Receptus
+reading quoted in a Greek footnote into the line. Running this script
+again repeats that step from prepared/. It also:
 
 - puts each chapter in canon/NN-BBB/CC.md
 - turns a Berean section heading into a Markdown heading, with the

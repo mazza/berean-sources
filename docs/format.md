@@ -25,6 +25,8 @@ book code. `CC` is the chapter, two digits (`01.md`). Psalms (`19-PSA`)
 uses three digits (`001.md` through `150.md`) because that book has 150
 chapters. Nothing in `canon/` is edited by hand.
 
+`build_canon.py` calls `apply_less_exotic.py` after the chapters are written. That is the only step that changes a Greek word in `canon/`. A Byzantine or Textus Receptus reading moves into the line when the footnote already quotes it and the join does not have to be guessed. The same note then quotes the Nestle wording that left the line. A note that says the early manuscripts lack a clause does not remove the clause. Running the step again changes nothing. `prepared/greek-nt.md` stays the Nestle extraction, so rebuilding the chapters repeats the edit. The Hebrew chapters are not opened.
+
 ## Path
 
 ```text
@@ -37,6 +39,7 @@ URL in manifest.json
     pipeline/greek_docx_to_markdown.py
   → prepared/
   → pipeline/build_canon.py
+      (then apply_less_exotic.py, on the Greek chapters only)
   → canon/
   → pipeline/build_bible.py [--original] [--testament ot|nt] [--output PATH]
   → dist/
@@ -46,7 +49,7 @@ URL in manifest.json
 
 The Hebrew file is flat when it leaves the tables. `apply_ot_layout.py` then gives it the same reading layout as the Greek: paragraph breaks, poetry (`>`, `&nbsp;`, `<br>`), name-lists, and letters quoted inside a narrative. The decisions are pinned in `pipeline/ot-layout.json`, one record per verse, taken from the line breaks of the VFE Old Testament. The script does not change a Hebrew or Aramaic word. `hebrew_tsv_to_markdown.py` calls it at the end, so a rebuild does not depend on editing `prepared/` or `canon/` by hand. To pin a new layout, run `python3 pipeline/apply_ot_layout.py --extract /path/to/vfe/canon`.
 
-`apply_nt_letters.py` is the last Greek edit. It puts the two letters in Acts and the seven messages in Revelation 2–3 into one blockquote each, with the address outside the block. James 1 stays an ordinary epistle opening. The script does not change a Greek word. `greek_docx_to_markdown.py` calls it at the end.
+`apply_nt_letters.py` is the last edit of `prepared/greek-nt.md`. It puts the two letters in Acts and the seven messages in Revelation 2–3 into one blockquote each, with the address outside the block. James 1 stays an ordinary epistle opening. The script does not change a Greek word. `greek_docx_to_markdown.py` calls it at the end. The reading change described above happens later, when `build_canon.py` writes `canon/`.
 
 ## Chapter file
 

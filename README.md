@@ -38,6 +38,7 @@ https://berean.bible/downloads/bgb.docx
 
 prepared/hebrew-ot.md + prepared/greek-nt.md
   → pipeline/build_canon.py → canon/NN-BBB/CC.md
+    (the script then calls apply_less_exotic.py; prepared/ is not rewritten)
 ```
 
 `archive/` keeps the downloads unchanged. `prepared/` is the continuous text. `canon/` is the chapter result. `prepared/_work/` is not stored in Git. The Greek steps need `python-docx`. `fetch_archive.py` downloads again only when the sha256 does not match the manifest.
