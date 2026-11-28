@@ -208,6 +208,107 @@ def _ne_clause(kind: str, surface: list[str]) -> str:
     return f"NE reads {text}."
 
 
+# The star says NA and SBL agree. The public SBL text has another word here.
+SBL_LACKS = {
+    ("JHN", 7, 53, "ἐπορεύθησαν"),
+    ("JHN", 8, 3, "ἐπὶ"),
+    ("JHN", 8, 4, "κατείληπται"),
+    ("JHN", 8, 4, "αὐτοφώρῳ"),
+    ("JHN", 8, 5, "Μωϋσῆς"),
+    ("JHN", 8, 5, "λιθάζειν"),
+    ("JHN", 8, 6, "κατέγραφεν"),
+    ("JHN", 8, 10, "Γύναι"),
+}
+SPELLING_LEAD = re.compile(
+    r"^BGB marks a spelling updated from Nestle where NA and SBL agree: (.+?)\*\.\s*(.*)$",
+    re.S,
+)
+
+
+def _nestle_token(nestle_words: list[str], body_words: list[str], index: int) -> str | None:
+    """The Nestle word aligned with this body word, when the slot is one word."""
+    left = [fold(word) for word in nestle_words]
+    right = [fold(word) for word in body_words]
+    matcher = difflib.SequenceMatcher(a=left, b=right, autojunk=False)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if not j1 <= index < j2:
+            continue
+        if tag == "equal" or (tag == "replace" and i2 - i1 == j2 - j1):
+            return nestle_words[i1 + (index - j1)]
+        return None
+    return None
+
+
+def reconcile_spelling(body: str, notes: dict[str, str], usfm: str, chapter: int, nestle: dict) -> str:
+    """Drop a star note that does not mark a real difference from Nestle 1904.
+
+    A word spelled as Nestle spells it is not an update. A word the public
+    SBL text does not have is not described as an SBL spelling. A breathing
+    or accent that Nestle prints differently is named in the note.
+    """
+    drop: list[str] = []
+    for ident, text in list(notes.items()):
+        match = SPELLING_LEAD.match(text.strip())
+        if not match:
+            continue
+        quoted, rest = match.group(1), match.group(2).strip()
+        parts = ident.split("_")
+        if len(parts) < 4 or parts[0] != usfm or int(parts[1]) != chapter:
+            continue
+        verse = int(parts[2])
+        call = f"[^{ident}]"
+        at = body.find(call)
+        if at < 0:
+            continue
+        head = body[:at]
+        markers = list(re.finditer(r"\*\*(\d+)\*\*", head))
+        if not markers:
+            continue
+        start = markers[-1].start()
+        tail = body[at + len(call):]
+        nxt = re.search(r"\*\*\d+\*\*", tail)
+        end = at + len(call) + (nxt.start() if nxt else len(tail))
+        before = surface_words(body[start:at])
+        chunk_words = surface_words(body[start:end])
+        if not before or len(before) > len(chunk_words):
+            continue
+        index = len(before) - 1
+        word = before[-1]
+        twin = _nestle_token(nestle.get((usfm, chapter, verse), []), chunk_words, index)
+        if twin is not None and unicodedata.normalize("NFC", twin) == unicodedata.normalize("NFC", word):
+            drop.append(ident)
+            continue
+        if twin is not None and fold(twin) == fold(word):
+            clause = f"NE reads {twin}."
+            if clause not in text:
+                rest = f"{rest} {clause}".strip() if rest else clause
+        key = (usfm, chapter, verse, unicodedata.normalize("NFC", quoted))
+        if key in SBL_LACKS:
+            lead = f"BGB marks a starred spelling: {quoted}*."
+            notes[ident] = f"{lead} {rest}".strip() if rest else lead
+            continue
+        if twin is None:
+            # The same spelling stands somewhere else in the verse. The star
+            # is not an omission, and "NE does not include" would be false.
+            if any(fold(token) == fold(word) for token in nestle.get((usfm, chapter, verse), [])):
+                if rest:
+                    notes[ident] = rest
+                else:
+                    drop.append(ident)
+                continue
+            if rest:
+                notes[ident] = rest
+            else:
+                notes[ident] = f"NE does not include {quoted}."
+            continue
+        lead = f"BGB marks a spelling updated from Nestle where NA and SBL agree: {quoted}*."
+        notes[ident] = f"{lead} {rest}".strip() if rest else lead
+    for ident in drop:
+        body = body.replace(f"[^{ident}]", "")
+        notes.pop(ident, None)
+    return body
+
+
 def verse_notes(notes: dict[str, str], usfm: str, chapter: int, verse: int) -> dict[str, str]:
     prefix = re.compile(rf"^{usfm}_{chapter}_{verse}_[a-z]+$")
     return {ident: text for ident, text in notes.items() if prefix.match(ident)}
@@ -343,6 +444,9 @@ def add_nestle(chunk: str, usfm: str, chapter: int, verse: int, nestle: dict, no
             if not quoted:
                 continue
             folded_quoted = [fold(word) for word in quoted]
+            if kind == "insert" and len(folded_quoted) == 1 and len(folded_quoted[0]) == 1:
+                # An elided δέ shows up as δ. "NE does not include δ" is not a reading.
+                continue
             if tag == "insert" and any(ne_count.get(fold(word), 0) for word in quoted):
                 # A word of the addition also stands elsewhere. Name the words
                 # that do not, when that run is the addition. Otherwise name
@@ -438,6 +542,7 @@ def rewrite(text: str, usfm: str, chapter: int, nestle: dict) -> str:
             span = f"verse {start}" if start == end else f"verse {start} through {end}"
             notes[ident] = f"BGB marks «» in {span}."
         body = body.replace(f"**{start}**", f"**{start}**[^{ident}]", 1)
+    body = reconcile_spelling(body, notes, usfm, chapter, nestle)
     seen: list[str] = []
     for match in CALL.finditer(body):
         ident = match.group(1)

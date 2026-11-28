@@ -7,7 +7,7 @@ Checked with `python3 pipeline/verify.py` after `pipeline/build_canon.py`.
 | 66 books, 1 189 chapters | pass |
 | Verse numbers increase in every chapter | pass |
 | 31 104 verse markers | pass |
-| 6 100 footnotes, each marker defined once in its chapter, ids unique | pass |
+| 6 075 footnotes, each marker defined once in its chapter, ids unique | pass |
 | No book title inside `canon/` | pass |
 | `CANON.md` links every chapter file | pass |
 | `front/titles.md` has all 66 books | pass |
