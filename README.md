@@ -44,6 +44,15 @@ prepared/hebrew-ot.md + prepared/greek-nt.md
 
 `archive/` keeps the downloads unchanged. `prepared/` is the continuous text. `canon/` is the chapter result. `prepared/_work/` is not stored in Git. The Greek steps need `python-docx`. `fetch_archive.py` downloads again only when the sha256 does not match the manifest.
 
+Backup copies, captured on 28 November 2026:
+
+```text
+https://web.archive.org/web/20261128124107/https://bereanbible.com/bsb_tables.tsv
+https://web.archive.org/web/20261128123943/https://greekbible.org/bgb.docx
+```
+
+The Greek backup is the same file as `archive/bgb.docx`. The tables backup is the copy dated 27 October 2026. It differs from `archive/bsb_tables.tsv` only in two English glosses in the `BSB version` column. The Hebrew, Aramaic, and Greek cells are the same.
+
 ## Rebuild
 
 ```bash

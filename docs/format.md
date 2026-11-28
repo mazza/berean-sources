@@ -18,7 +18,7 @@ canon/NN-BBB/CC.md
 CANON.md          reading index, generated
 ```
 
-The pipeline starts at the download URL. `fetch_archive.py` stores those bytes in `archive/` and does not edit them. The Hebrew and Aramaic continuous text is built from `archive/bsb_tables.tsv`. The Greek continuous text is built from `archive/bgb.docx`. `build_canon.py` reads `prepared/`, not `archive/`. `prepared/_work/` is scratch and is not stored in Git.
+The pipeline starts at the download URL. `fetch_archive.py` stores those bytes in `archive/` and does not edit them. Backup copies of those downloads, captured on 28 November 2026, are listed in the README. The Hebrew and Aramaic continuous text is built from `archive/bsb_tables.tsv`. The Greek continuous text is built from `archive/bgb.docx`. `build_canon.py` reads `prepared/`, not `archive/`. `prepared/_work/` is scratch and is not stored in Git.
 
 `NN` is the Protestant order, two digits, skipping 40. `BBB` is the USFM
 book code. `CC` is the chapter, two digits (`01.md`). Psalms (`19-PSA`)

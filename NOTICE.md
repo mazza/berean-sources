@@ -6,7 +6,11 @@ The Hebrew, Aramaic, and Greek wording comes from materials Berean Bible
 dedicated to the public domain under CC0 1.0 on 30 April 2023
 (https://berean.bible/terms.htm). The downloads this pipeline reads are stored in `archive/` with their
 sha256: the Berean tables TSV and the Berean Greek Bible DOCX. Their URLs
-are in `manifest.json`. `prepared/` is the continuous Markdown built from
+are in `manifest.json`. Backup copies from 28 November 2026 are listed
+in the README: the tables at
+`https://web.archive.org/web/20261128124107/https://bereanbible.com/bsb_tables.tsv`
+and the Greek DOCX at
+`https://web.archive.org/web/20261128123943/https://greekbible.org/bgb.docx`. `prepared/` is the continuous Markdown built from
 those files. The table in original-language order is
 `extra/tables-original-order.tsv`, written by `pipeline/reorder_tables.py`.
 That file is word-level morphology. The Markdown export leaves it beside
