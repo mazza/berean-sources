@@ -253,10 +253,12 @@ def main() -> int:
     write_index()
     from apply_less_exotic import apply_tree  # noqa: E402
     from apply_witness import apply_tree as apply_witness  # noqa: E402
+    from apply_plain_notes import apply_tree as apply_plain  # noqa: E402
     from apply_red_speech import apply_tree as apply_red  # noqa: E402
 
     swapped = apply_tree()
     witnessed = apply_witness()
+    plain = apply_plain()
     reddened = apply_red()
     print(f"chapters {written}", file=sys.stderr)
     print(
@@ -264,6 +266,7 @@ def main() -> int:
         file=sys.stderr,
     )
     print(f"witness {witnessed}", file=sys.stderr)
+    print(f"plain {plain}", file=sys.stderr)
     print(f"red-speech {reddened}", file=sys.stderr)
     return 0
 

@@ -27,7 +27,7 @@ Abbreviations added in this edition:
 |---|---|
 | BGB | Berean Greek Bible |
 
-A note names the edition by its abbreviation. The word-order and compound notes begin with BGB. The edition mark is written in the note. The reading line does not keep the brackets. That legend is the next section.
+A note names the edition by its abbreviation. The word-order and compound notes begin with BGB. `pipeline/apply_plain_notes.py` then writes that meaning in English. The marks below do not remain in the note or in the line. This section is the record of how that English was chosen.
 
 ## Words that stay in the line
 
@@ -106,4 +106,4 @@ A mark at the end of a paragraph quotes the first Greek word of the next line. A
 
 ## Where the notes come from
 
-`pipeline/greek_docx_to_markdown.py` reads `prepared/_work/bgb-edited.docx` and writes the footnotes with the sentences above, including the spelling star. `pipeline/build_canon.py` then gives each note its chapter letter and calls `apply_less_exotic.py`. That step rewrites only the notes whose Byzantine or Textus Receptus reading it moved into the line, and it leaves a red saying's span closed around the words it adds. `apply_witness.py` then takes `‹ ›`, `« »`, `〈 〉` and `⧼ ⧽` out of the reading and leaves the mark in a note. Where the reading differs from Nestle 1904 and the note does not already say so, the note records the Nestle wording. `apply_red_speech.py` then keeps each red span inside one verse. `prepared/` is left unchanged. The bracket legend Berean publishes with the Greek text is at [greekbible.org](https://greekbible.org/).
+`pipeline/greek_docx_to_markdown.py` reads `prepared/_work/bgb-edited.docx` and writes the footnotes with the sentences above, including the spelling star. `pipeline/build_canon.py` then gives each note its chapter letter and calls `apply_less_exotic.py`. That step rewrites only the notes whose Byzantine or Textus Receptus reading it moved into the line, and it leaves a red saying's span closed around the words it adds. `apply_witness.py` then takes `‹ ›`, `« »`, `〈 〉` and `⧼ ⧽` out of the reading and leaves the mark in a note. Where the reading differs from Nestle 1904 and the note does not already say so, the note records the Nestle wording. `apply_plain_notes.py` replaces the mark and the spelling star with the English sentence described above, checked against Nestle 1904 and SBL. `apply_red_speech.py` then keeps each red span inside one verse. `prepared/` is left unchanged. The bracket legend Berean publishes with the Greek text is at [greekbible.org](https://greekbible.org/).

@@ -254,10 +254,13 @@ def check_red_spans(errors: list[str]) -> None:
             if any(kind == "red" for kind, _opened in stack):
                 errors.append(f"{where}: red span still open at the end of the chapter")
             for line in text.splitlines():
-                if line.startswith("[^"):
-                    continue
                 if re.search(r"[‹›«»〈〉⧼⧽⇔‿¦]", line):
-                    errors.append(f"{where}: edition mark in the reading")
+                    place = "note" if line.startswith("[^") else "reading"
+                    errors.append(f"{where}: edition mark in the {place}")
+                if line.startswith("[^"):
+                    if re.search(r"(?<!\*)\*(?!\*)", line):
+                        errors.append(f"{where}: spelling star in a note")
+                    continue
                 if re.search(r"(?<!\*)\*(?!\*)", line):
                     errors.append(f"{where}: spelling star in the reading")
                 for inner in re.findall(RED_OPEN + r"(.*?)" + RED_CLOSE, line):

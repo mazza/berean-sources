@@ -38,7 +38,8 @@ https://berean.bible/downloads/bgb.docx
 
 prepared/hebrew-ot.md + prepared/greek-nt.md
   → pipeline/build_canon.py → canon/NN-BBB/CC.md
-    (the script then calls apply_less_exotic.py, apply_witness.py, apply_red_speech.py;
+    (the script then calls apply_less_exotic.py, apply_witness.py,
+     apply_plain_notes.py, and apply_red_speech.py;
      prepared/ is not rewritten)
 ```
 

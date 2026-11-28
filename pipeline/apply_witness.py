@@ -326,7 +326,8 @@ def _ne_lacks(clause: str, phrase: list[str]) -> bool:
     split = re.split(r"\b(?:do(?:es)? not include|omit(?:s)?)\b", clause, maxsplit=1)
     if len(split) == 1:
         return False
-    return re.search(r"\bNE\b", split[0]) is not None
+    head = split[0]
+    return "Nestle 1904" in head or re.search(r"\bNE\b", head) is not None
 
 
 def _ne_has(clause: str, phrase: list[str]) -> bool:
@@ -335,10 +336,16 @@ def _ne_has(clause: str, phrase: list[str]) -> bool:
         return False
     if re.search(r"\b(?:do(?:es)? not include|omit(?:s)?)\b", clause):
         return False
-    if "NE reads" in clause or "NE includes" in clause or "〈NE〉" in clause:
+    if (
+        "NE reads" in clause
+        or "NE includes" in clause
+        or "Nestle 1904 reads" in clause
+        or "Nestle 1904 includes" in clause
+        or "〈NE〉" in clause
+    ):
         return True
     head = GREEK.split(clause, maxsplit=1)[0]
-    return re.search(r"\bNE\b", head) is not None
+    return "Nestle 1904" in head or re.search(r"\bNE\b", head) is not None
 
 
 def _recorded(text: str, kind: str, phrase: list[str]) -> bool:
@@ -424,7 +431,10 @@ def add_nestle(chunk: str, usfm: str, chapter: int, verse: int, nestle: dict, no
     clauses: list[str] = []
     if nestle_words is None:
         if body_words and not any(
-            "NE does not include" in text and _has_phrase(text, folded(chunk))
+            (
+                "NE does not include" in text or "Nestle 1904 does not include" in text
+            )
+            and _has_phrase(text, folded(chunk))
             for text in here.values()
         ):
             clauses.append(_ne_clause("insert", body_words))
