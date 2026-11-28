@@ -41,7 +41,7 @@ URL in manifest.json
     pipeline/greek_docx_to_markdown.py
   → prepared/
   → pipeline/build_canon.py
-      (then apply_less_exotic.py and apply_red_speech.py, on the Greek chapters only)
+      (then apply_less_exotic.py, apply_witness.py, and apply_red_speech.py, on the Greek chapters only)
   → canon/
   → pipeline/build_bible.py [--original] [--testament ot|nt] [--output PATH]
   → dist/

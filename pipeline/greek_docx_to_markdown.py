@@ -43,8 +43,8 @@ PROVENANCE_COMMENT = """\
 
   Prepared continuous Markdown from archive/bgb.docx.
   A star (*) flags a spelling updated from Nestle where NA and SBL agree.
-  The letters stay and the star is dropped. Word-order arrows (⇔) and
-  compound marks (¦, ‿) become footnotes. See docs/notation.md.
+  The letters stay. The star moves into a footnote. Word-order arrows (⇔)
+  and compound marks (¦, ‿) become footnotes. See docs/notation.md.
 -->
 """
 
@@ -55,6 +55,14 @@ TIE = "\u203f"  # ‿
 COMPOUND_MARKS = {BAR, TIE}
 ORDER_NOTE = "BGB marks a word-order variant here: {quote}."
 COMPOUND_NOTE = "BGB marks a compound-word variant here: {quote}."
+SPELLING_NOTE = (
+    "BGB marks a spelling updated from Nestle where NA and SBL agree: {quote}."
+)
+NOTE_TEMPLATES = {
+    "order": ORDER_NOTE,
+    "compound": COMPOUND_NOTE,
+    "spelling": SPELLING_NOTE,
+}
 # Joining on ¦ or spacing on ‿ is the reading, except these five.
 # The footnote still quotes the mark. The apostrophe is U+2019.
 COMPOUND_READINGS = (
@@ -545,6 +553,18 @@ class NotationMark:
     quote: str
 
 
+def _spelling_skip(raw: str, index: int) -> bool:
+    """True when the star is on the uncial article errata corrects.
+
+    Revelation 17:5 prints ``Ο* ΜΕΓΑΛΗ`` and ``Ο* ΜΗΤΗΡ``. The line keeps
+    ``Η``. That star is not the spelling the note would claim.
+    """
+    after = raw[index + 1 :].lstrip(" \u00a0")
+    return raw[index - 1 : index] == "Ο" and (
+        after.startswith("ΜΕΓΑΛΗ") or after.startswith("ΜΗΤΗΡ")
+    )
+
+
 def find_notation(raw: str, following_word: str = "") -> list[NotationMark]:
     """Word-order and compound marks in run text.
 
@@ -612,6 +632,101 @@ def find_notation(raw: str, following_word: str = "") -> list[NotationMark]:
     return marks
 
 
+def _errata_word_map() -> dict[str, str]:
+    """Single-token reading corrections. A starred typo is searched in its fixed form."""
+    path = SCRIPT_DIR / "errata.tsv"
+    out: dict[str, str] = {}
+    if not path.is_file():
+        return out
+    with path.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle, delimiter="\t"):
+            frm = (row.get("from") or "").strip()
+            to = (row.get("to") or "").strip()
+            if frm and " " not in frm and " " not in to:
+                out[frm] = to
+    return out
+
+
+def insert_spelling_notes(
+    text: str,
+    sites: list[tuple[str, str, str, str, int]],
+    start_index: int,
+) -> tuple[str, int]:
+    """Put each spelling star into a note, after the reading has its final letters."""
+    if not sites:
+        return text, 0
+    fixes = _errata_word_map()
+    # The prepared file is one book-chapter after another. ``##`` headings
+    # use the English name; the footnote id uses the underscored book.
+    chapters = re.split(r"(?=^## )", text, flags=re.M)
+    by_chapter: dict[tuple[str, str], list[tuple[str, str, int]]] = {}
+    for book, chapter, verse, word, nth in sites:
+        by_chapter.setdefault((book, chapter), []).append((verse, word, nth))
+    written = 0
+    out: list[str] = []
+    for part in chapters:
+        match = re.match(r"## (.+) (\d+)\s*$", part.splitlines()[0] if part else "")
+        if match is None:
+            out.append(part)
+            continue
+        name, number = match.group(1), match.group(2)
+        book = name.replace(" ", "_")
+        pending = by_chapter.get((book, number))
+        if not pending:
+            out.append(part)
+            continue
+        split = re.search(r"(?m)^\[\^", part)
+        body = part[: split.start()] if split else part
+        defs = part[split.start():] if split else ""
+        for verse, word, nth in pending:
+            surface = fixes.get(word, word)
+            body, call = _attach_spelling_call(
+                body, book, number, verse, surface, nth, start_index + written
+            )
+            defs += call
+            written += 1
+        out.append(body + defs)
+    if written != len(sites):
+        raise SystemExit(f"spelling notes written {written}, stars {len(sites)}")
+    return "".join(out), written
+
+
+def _attach_spelling_call(
+    body: str,
+    book: str,
+    chapter: str,
+    verse: str,
+    word: str,
+    nth: int,
+    serial: int,
+) -> tuple[str, str]:
+    marker = f"**{verse}**"
+    start = body.find(marker)
+    if start < 0:
+        raise SystemExit(f"spelling star verse not found: {book} {chapter}:{verse} {word}")
+    rest = body[start + len(marker):]
+    nxt = re.search(r"\*\*\d+\*\*", rest)
+    end = start + len(marker) + (nxt.start() if nxt else len(rest))
+    # Stop at a footnote block if a verse has none after it.
+    chunk = body[start:end]
+    pattern = re.compile(
+        rf"(?<![\u0370-\u03FF\u1F00-\u1FFF]){re.escape(word)}(?![\u0370-\u03FF\u1F00-\u1FFF])"
+    )
+    found = list(pattern.finditer(chunk))
+    if len(found) < nth:
+        raise SystemExit(
+            f"spelling star {book} {chapter}:{verse} {word!r} occurrence {nth}, found {len(found)}"
+        )
+    hit = found[nth - 1]
+    suffix = "n" + note_letter(serial)
+    ident = f"{book}_{chapter}_{verse}_{suffix}"
+    call = f"[^{ident}]"
+    at = start + hit.end()
+    body = body[:at] + call + body[at:]
+    note = SPELLING_NOTE.format(quote=f"{word}*")
+    return body, f"[^{ident}]: {note}\n"
+
+
 def _following_greek_word(paragraphs, index: int) -> str:
     """First Greek word after a compound mark that ends a paragraph."""
     for para in paragraphs[index + 1 : index + 5]:
@@ -640,7 +755,10 @@ class BGBConverter:
         self.last_was_indented = False
         self.started = False
         self.notation_index = 0
-        self.notation_counts = {"order": 0, "compound": 0}
+        self.notation_counts = {"order": 0, "compound": 0, "spelling": 0}
+        # (book, chapter, verse, word, nth occurrence of that word in the verse)
+        self.spelling_sites: list[tuple[str, str, str, str, int]] = []
+        self._spell_counts: dict[tuple[str, str, str, str], int] = {}
 
     def flush_chapter(self) -> None:
         if not self.chapter_verses and not self.chapter_footnotes:
@@ -670,13 +788,41 @@ class BGBConverter:
         self.last_was_indented = False
         self.notation_index = 0
 
+    def _record_spelling(self, raw: str, verses: list[str]) -> None:
+        """Remember each star. The call is inserted after the other edits.
+
+        A call in the middle of the paragraph would break the exact strings
+        ``errata.tsv`` and the verse-restoration step look for. The star is
+        already out of the line. ``nth`` is the occurrence of that word in
+        the verse, so a later copy of the same word is not the starred one.
+        """
+        index = 0
+        limit = len(raw)
+        while index < limit:
+            if not _is_greek_word_char(raw[index]):
+                index += 1
+                continue
+            start = index
+            while index < limit and _is_greek_word_char(raw[index]):
+                index += 1
+            word = unicodedata.normalize("NFC", raw[start:index])
+            verse = verses[start] if start < len(verses) else self.current_verse
+            key = (self.current_book, self.current_chapter, verse, word)
+            self._spell_counts[key] = self._spell_counts.get(key, 0) + 1
+            if index < limit and raw[index] == "*" and not _spelling_skip(raw, index):
+                if not self.current_book or not self.current_chapter or not verse:
+                    raise SystemExit(f"spelling star outside a verse: {word}")
+                self.spelling_sites.append(
+                    (self.current_book, self.current_chapter, verse, word, self._spell_counts[key])
+                )
+
     def _notation_call(self, verse: str, mark: NotationMark) -> str:
         if not self.current_book or not self.current_chapter or not verse:
             raise SystemExit(f"notation mark outside a verse: {mark.quote}")
         suffix = "n" + note_letter(self.notation_index)
         self.notation_index += 1
         self.notation_counts[mark.kind] += 1
-        template = ORDER_NOTE if mark.kind == "order" else COMPOUND_NOTE
+        template = NOTE_TEMPLATES[mark.kind]
         self.chapter_footnotes.append((suffix, verse, template.format(quote=mark.quote)))
         return (
             f"[^{self.current_book}_{self.current_chapter}_{verse}_{suffix}]"
@@ -685,9 +831,9 @@ class BGBConverter:
     def _render_paragraph(self, para, para_index: int, paragraphs) -> str:
         """Reading text for one paragraph, with a footnote at each apparatus mark.
 
-        Stars are dropped. A broken bar joins the parts, and an undertie
-        becomes a space. An arrow is deleted and the written order stays.
-        The footnote quotes the mark. See docs/notation.md.
+        A star moves into a spelling note. A broken bar joins the parts,
+        and an undertie becomes a space. An arrow is deleted and the
+        written order stays. The footnote quotes the mark. See docs/notation.md.
         """
         events: list[tuple] = []
         verse = self.current_verse
@@ -730,6 +876,7 @@ class BGBConverter:
             if any(ch in raw for ch in (ARROW, BAR, TIE))
             else []
         )
+        self._record_spelling(raw, verses)
         pending: dict[int, list[tuple[str, NotationMark]]] = {}
         for mark in marks:
             if mark.kind == "order":
@@ -798,7 +945,7 @@ class BGBConverter:
             for ch in r_text:
                 emit_notes(raw_pos)
                 raw_pos += 1
-                # The star is a spelling flag, not a letter and not a footnote.
+                # The mark is already in a footnote. It does not stay in the line.
                 if ch in {ARROW, BAR, "*"}:
                     continue
                 if ch == TIE:
@@ -967,6 +1114,10 @@ class BGBConverter:
         from apply_nt_letters import apply as apply_nt_letters
 
         result = apply_nt_letters(result)
+        result, spelling = insert_spelling_notes(
+            result, self.spelling_sites, self.notation_index
+        )
+        self.notation_counts["spelling"] = spelling
         return result.strip() + "\n"
 
 
@@ -996,7 +1147,7 @@ def main() -> int:
     counts = converter.notation_counts
     print(
         f"  Notation notes: {counts['order']} word order, "
-        f"{counts['compound']} compound"
+        f"{counts['compound']} compound, {counts['spelling']} spelling"
     )
     return 0
 

@@ -42,13 +42,13 @@ A word that is not in Nestle 1904 stays in the line. The note marks it with the 
 | `[NA]` | Nestle-Aland 28 |
 | `‹SBL›` | SBL Greek New Testament |
 
-This file has no `{TR}` braces in the text. Byzantine words use `⧼BYZ⧽` in two places: 1 Corinthians 16:24 and Revelation 22:21. The Nestle brackets are `〈 〉` in the DOCX and `〈 〉` after NFC.
+This file has no `{TR}` braces, no `(WH)`, and no `[NA]`. Those three are in Berean's published legend and are not in `archive/bgb.docx`. Byzantine words use `⧼BYZ⧽` in two places: 1 Corinthians 16:24 and Revelation 22:21. The Nestle brackets are `〈 〉` in the DOCX and `〈 〉` after NFC.
 
 Parentheses and square brackets are not only those sigla. The same characters are ordinary punctuation, and square brackets also enclose a phrase Berean printed that way. They stay as printed.
 
-`« »` belongs to the word-order note. The guillemets are not left in the line. The words stay in the order the line already prints.
+`« »` belongs to the word-order note, except one span. The guillemets are not left in the line. The words stay in the order the line already prints. In Mark 16 the guillemets open at verse 9 and close at verse 20, with no arrow. That span is the longer ending. The note says so. Every other `« »` in this file stands next to `⇔`.
 
-A star in the DOCX marks a spelling updated from Nestle where NA and SBL agree. The reading keeps that spelling and does not keep the star. The star is not a footnote.
+A star in the DOCX marks a spelling updated from Nestle where NA and SBL agree. The reading keeps that spelling. The note quotes the word and the star: `BGB marks a spelling updated from Nestle where NA and SBL agree: Ἐλθέτω*.` The star does not stay in the line. Two stars in Revelation 17:5 sit on the uncial article `Ο`, which `pipeline/errata.tsv` corrects to `Η`. Those two are typos, not the spelling the line keeps, so they do not become spelling notes.
 
 ## Word order
 
@@ -99,4 +99,4 @@ A mark at the end of a paragraph quotes the first Greek word of the next line. A
 
 ## Where the notes come from
 
-`pipeline/greek_docx_to_markdown.py` reads `prepared/_work/bgb-edited.docx` and writes the footnotes with the sentences above. `pipeline/build_canon.py` then gives each note its chapter letter and calls `apply_less_exotic.py`. That step rewrites only the notes whose Byzantine or Textus Receptus reading it moved into the line, and it leaves a red saying's span closed around the words it adds. `apply_red_speech.py` then keeps each red span inside one verse. `prepared/` is left unchanged. The bracket legend Berean publishes with the Greek text is at [greekbible.org](https://greekbible.org/).
+`pipeline/greek_docx_to_markdown.py` reads `prepared/_work/bgb-edited.docx` and writes the footnotes with the sentences above, including the spelling star. `pipeline/build_canon.py` then gives each note its chapter letter and calls `apply_less_exotic.py`. That step rewrites only the notes whose Byzantine or Textus Receptus reading it moved into the line, and it leaves a red saying's span closed around the words it adds. `apply_witness.py` then takes `‹ ›`, `« »`, `〈 〉` and `⧼ ⧽` out of the reading and leaves the mark in a note. Where the reading differs from Nestle 1904 and the note does not already say so, the note records the Nestle wording. `apply_red_speech.py` then keeps each red span inside one verse. `prepared/` is left unchanged. The bracket legend Berean publishes with the Greek text is at [greekbible.org](https://greekbible.org/).

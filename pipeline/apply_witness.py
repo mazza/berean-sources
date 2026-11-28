@@ -430,8 +430,13 @@ def rewrite(text: str, usfm: str, chapter: int, nestle: dict) -> str:
         serial[0] += 1
         start, end = bracket_verses[0], bracket_verses[-1]
         ident = f"{usfm}_{chapter}_{start}_{note_letter(800 + serial[0])}"
-        span = f"verse {start}" if start == end else f"verse {start} through {end}"
-        notes[ident] = f"BGB marks «» in {span}."
+        if usfm == "MRK" and chapter == 16 and start == 9 and end == 20:
+            # The only «» that is not a word-order mark. It encloses the
+            # longer ending. The words stay in the line.
+            notes[ident] = "BGB encloses the longer ending, verses 9 through 20, in «»."
+        else:
+            span = f"verse {start}" if start == end else f"verse {start} through {end}"
+            notes[ident] = f"BGB marks «» in {span}."
         body = body.replace(f"**{start}**", f"**{start}**[^{ident}]", 1)
     seen: list[str] = []
     for match in CALL.finditer(body):

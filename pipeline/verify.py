@@ -258,6 +258,8 @@ def check_red_spans(errors: list[str]) -> None:
                     continue
                 if re.search(r"[‹›«»〈〉⧼⧽⇔‿¦]", line):
                     errors.append(f"{where}: edition mark in the reading")
+                if re.search(r"(?<!\*)\*(?!\*)", line):
+                    errors.append(f"{where}: spelling star in the reading")
                 for inner in re.findall(RED_OPEN + r"(.*?)" + RED_CLOSE, line):
                     for phrase in NARRATOR_IN_RED:
                         if phrase in inner:
