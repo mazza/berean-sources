@@ -60,7 +60,7 @@ def greek_phrase(text: str) -> str:
     text = text.strip().rstrip(".")
     text = re.split(r"\s+(?:TR|BYZ|SBL|NE|NA|WH)\b", text, maxsplit=1)[0]
     text = re.split(r"\s+[A-Za-z]{3,}", text, maxsplit=1)[0]
-    return text.strip(" .;")
+    return text.strip(" .,;")
 
 
 def action_for(note: str) -> tuple[str, str] | None:
@@ -229,9 +229,15 @@ def _split_tail(tokens: list[str]) -> tuple[list[str], str]:
     return head, ""
 
 
+def note_words(text: str) -> str:
+    """Greek for a note. A comma after the phrase is the sentence, not the reading."""
+    kept = [part.strip(",;·.") for part in text.split()]
+    return " ".join(part for part in kept if part)
+
+
 def finish_note(original: str, clause: str) -> str:
     """Keep the Berean witness and add what Nestle 1904 does."""
-    original = original.strip()
+    original = re.sub(r",\s*$", "", original.strip())
     if clause in original:
         return original
     if original and not original.endswith("."):
@@ -253,7 +259,7 @@ def apply_phrase(
             return None
         start, end = span
         return _tidy(verse[:start] + verse[end:]), finish_note(
-            original, f"NE includes {phrase}."
+            original, f"NE includes {note_words(phrase)}."
         )
 
     before, after = verse.split(marker, 1)
@@ -268,7 +274,7 @@ def apply_phrase(
             head = before[:close_at].rstrip()
             return (
                 _tidy(head + " " + inserted + RED_CLOSE + marker + after),
-                finish_note(original, f"NE does not include {inserted}."),
+                finish_note(original, f"NE does not include {note_words(inserted)}."),
             )
         if after.lstrip().startswith(RED_OPEN):
             return (
@@ -281,11 +287,11 @@ def apply_phrase(
                     + marker
                     + after
                 ),
-                finish_note(original, f"NE does not include {inserted}."),
+                finish_note(original, f"NE does not include {note_words(inserted)}."),
             )
         return (
             _tidy(before.rstrip() + " " + inserted + " " + marker + after),
-            finish_note(original, f"NE does not include {inserted}."),
+            finish_note(original, f"NE does not include {note_words(inserted)}."),
         )
 
     visible = plain(before)
@@ -332,8 +338,8 @@ def apply_phrase(
         new_before += " " + kept
     new_before += tags
     joiner = "" if new_before.endswith(">") else " "
-    nestle = " ".join(word for word in nestle_words if word)
-    clause = f"NE reads {nestle}." if nestle else f"NE does not include {rest}."
+    nestle = note_words(" ".join(word for word in nestle_words if word))
+    clause = f"NE reads {nestle}." if nestle else f"NE does not include {note_words(rest)}."
     return _tidy(new_before + joiner + marker + after), finish_note(original, clause)
 
 
@@ -349,6 +355,8 @@ def _suffix_words(before: str, phrase: str) -> int:
 
 
 def new_note(kind: str, nestle: str, phrase: str) -> str:
+    phrase = note_words(phrase)
+    nestle = note_words(nestle)
     if kind == "omit":
         return f"NE includes {phrase}."
     if kind == "include" or not nestle:
