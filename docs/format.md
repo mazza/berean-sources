@@ -41,7 +41,7 @@ URL in manifest.json
     pipeline/greek_docx_to_markdown.py
   → prepared/
   → pipeline/build_canon.py
-      (then apply_less_exotic.py, apply_witness.py, and apply_red_speech.py, on the Greek chapters only)
+      (then apply_less_exotic.py, apply_witness.py, apply_plain_notes.py, and apply_red_speech.py, on the Greek chapters only)
   → canon/
   → pipeline/build_bible.py [--original] [--testament ot|nt] [--output PATH]
   → dist/
@@ -49,7 +49,7 @@ URL in manifest.json
 
 `prepared/` is the continuous Markdown between the download and the chapters. An edition that does not need that step publishes `"prepared": []` and skips it. `extra/` is not on this path: `build_bible.py` does not read it, and `--testament` does not split a file whose `scope` is `ot-nt`.
 
-The Hebrew file is flat when it leaves the tables. `apply_ot_layout.py` then gives it the same reading layout as the Greek: paragraph breaks, poetry (`>`, `&nbsp;`, `<br>`), name-lists, and letters quoted inside a narrative. The decisions are pinned in `pipeline/ot-layout.json`, one record per verse, taken from the line breaks of the VFE Old Testament. The script does not change a Hebrew or Aramaic word. `hebrew_tsv_to_markdown.py` calls it at the end, so a rebuild does not depend on editing `prepared/` or `canon/` by hand. To pin a new layout, run `python3 pipeline/apply_ot_layout.py --extract /path/to/vfe/canon`.
+The Hebrew file is flat when it leaves the tables. Berean did not publish an Old Testament layout. `apply_ot_layout.py` gives that file the same reading layout as the Greek: paragraph breaks, poetry (`>`, `&nbsp;`, `<br>`), name-lists, and letters quoted inside a narrative. The decisions are pinned in `pipeline/ot-layout.json`, one record per verse, taken from the line breaks of the VFE Old Testament. The script does not change a Hebrew or Aramaic word, and the layout is not the petuhah and setumah of the Leningrad manuscript. `hebrew_tsv_to_markdown.py` calls it at the end, so a rebuild does not depend on editing `prepared/` or `canon/` by hand. To pin a new layout, run `python3 pipeline/apply_ot_layout.py --extract /path/to/vfe/canon`.
 
 `apply_nt_letters.py` is the last edit of `prepared/greek-nt.md`. It puts the two letters in Acts and the seven messages in Revelation 2–3 into one blockquote each, with the address outside the block. James 1 stays an ordinary epistle opening. The script does not change a Greek word. `greek_docx_to_markdown.py` calls it at the end. The reading change described above happens later, when `build_canon.py` writes `canon/`.
 

@@ -48,11 +48,11 @@ Parentheses and square brackets are not only those sigla. The same characters ar
 
 `« »` belongs to the word-order note, except one span. The guillemets are not left in the line. The words stay in the order the line already prints. In Mark 16 the guillemets open at verse 9 and close at verse 20, with no arrow. That span is the longer ending. The note says so. Every other `« »` in this file stands next to `⇔`.
 
-A star in the DOCX marks a spelling updated from Nestle where NA and SBL agree. The reading keeps that spelling. The note quotes the word and the star: `BGB marks a spelling updated from Nestle where NA and SBL agree: Ἐλθέτω*.` The star does not stay in the line. `apply_witness.py` then checks that note against Nestle 1904:
+A star in the DOCX marks a spelling updated from Nestle where NA and SBL agree. The reading keeps that spelling. Before the English pass, the note is `BGB marks a spelling updated from Nestle where NA and SBL agree: Ἐλθέτω*.` The published note drops the star and does not claim that NA agrees. It says what the line spells, what Nestle 1904 spells, and what SBL spells when the SBL text of the verse can be checked. `apply_witness.py` decides whether that note is kept:
 
 - When the word is the Nestle 1904 spelling, the note is removed. The star does not mark a difference from that text. The uncial titles in Matthew 27:37, Mark 15:26, Luke 23:38, and John 19:19 are this case.
-- When the public SBL text has a different word, the note does not say that SBL agrees. It says `BGB marks a starred spelling`. That is John 7:53 and the words in John 8:3–6 and 8:10 that SBL prints differently.
-- When only the breathing or accent differs, the note adds `NE reads` and the Nestle word. Acts 1:19 `Ἁκελδαμάχ` and Acts 7:16 `Ἑμμὼρ` are this case.
+- When the public SBL text has a different word, the published note says that SBL does not spell the line's form. It does not say that SBL agrees. That is John 7:53 and the words in John 8:3–6 and 8:10 that SBL prints differently.
+- When only the breathing or accent differs, the note names the Nestle spelling. Acts 1:19 `Ἁκελδαμάχ` and Acts 7:16 `Ἑμμὼρ` are this case.
 - When the word is not in the verse in Nestle 1904 at all, the note says that Nestle does not include it. It is not called a spelling update.
 
 Two stars in Revelation 17:5 sit on the uncial article `Ο`, which `pipeline/errata.tsv` corrects to `Η`. Those two are typos, not the spelling the line keeps, so they do not become spelling notes.
@@ -67,11 +67,13 @@ Where NA or SBL order the words differently, Berean keeps the Nestle order and m
 
 The arrow is not always between two guillemet spans. Often it stands between two words, or only one side is in guillemets.
 
-The reading keeps the written order and drops the arrow. A footnote quotes the mark:
+The reading keeps the written order and drops the arrow. The pipeline first records the mark as:
 
 ```text
 BGB marks a word-order variant here: «ἀφιέναι ἁμαρτίας» ⇔ «ἐπὶ τῆς γῆς».
 ```
+
+`apply_plain_notes.py` then replaces that sentence. The published note names the two orders and, when the SBL text shows it, which phrase comes first in SBL.
 
 The quote takes the guillemet span on each side of the arrow. A comma or a period between the span and the arrow still counts as that span. A side with no guillemets contributes the Greek word on that side. The note does not supply wording the DOCX does not print.
 
@@ -84,13 +86,15 @@ Compound ‿ Word
 Compound¦word
 ```
 
-A chain such as `μὲν‿ οὖν‿ γε` is one note. The reading joins on a broken bar and keeps the space of an undertie. The footnote quotes the source:
+A chain such as `μὲν‿ οὖν‿ γε` is one note. The reading joins on a broken bar and keeps the space of an undertie. The pipeline first records the source as:
 
 ```text
 BGB marks a compound-word variant here: ὅ¦τι.
 ```
 
-Five marks keep a different spelling. The line uses that reading, and the note still quotes the mark:
+The published note says what the line prints and what Nestle 1904 and SBL print, as one word or as separate words. It does not keep `‿` or `¦`.
+
+Five marks keep a different spelling. The line uses that reading. The intermediate note quotes the mark:
 
 | Mark | Reading |
 |---|---|
