@@ -7,7 +7,7 @@ already quotes the Nestle reading is left alone.
 
 A Byzantine or Textus Receptus reading quoted in the footnote moves
 into the verse when it can be joined at the footnote without guessing.
-The footnote then quotes the Nestle wording that left the line. A note
+The footnote keeps the Berean witness and adds what Nestle 1904 does. A note
 that says the early manuscripts lack a clause does not remove it. Those
 clauses are the restored verses, including John 7:53–8:11 and Mark
 9:44 and 9:46.
@@ -65,7 +65,13 @@ def greek_phrase(text: str) -> str:
 
 def action_for(note: str) -> tuple[str, str] | None:
     """``omit``, ``include``, or ``read``, plus the Greek phrase."""
-    if ALREADY.search(note) or note.startswith("NE "):
+    if (
+        ALREADY.search(note)
+        or note.startswith("NE ")
+        or "NE does not include" in note
+        or "NE reads" in note
+        or "NE includes" in note
+    ):
         return None
     match = re.match(r"^(.*)\bdo(?:es)? not include\s+(.+)$", note)
     if match and re.search(r"\b(BYZ|TR)\b", match.group(1)) and has_greek(match.group(2)):
@@ -223,7 +229,19 @@ def _split_tail(tokens: list[str]) -> tuple[list[str], str]:
     return head, ""
 
 
-def apply_phrase(verse: str, ident: str, kind: str, phrase: str) -> tuple[str, str] | None:
+def finish_note(original: str, clause: str) -> str:
+    """Keep the Berean witness and add what Nestle 1904 does."""
+    original = original.strip()
+    if clause in original:
+        return original
+    if original and not original.endswith("."):
+        original += "."
+    return f"{original} {clause}" if original else clause
+
+
+def apply_phrase(
+    verse: str, ident: str, kind: str, phrase: str, original: str = ""
+) -> tuple[str, str] | None:
     marker = f"[^{ident}]"
     if marker not in verse or plain(phrase) in plain(verse):
         return None
@@ -234,7 +252,9 @@ def apply_phrase(verse: str, ident: str, kind: str, phrase: str) -> tuple[str, s
         if span is None:
             return None
         start, end = span
-        return _tidy(verse[:start] + verse[end:]), f"NE includes {phrase}."
+        return _tidy(verse[:start] + verse[end:]), finish_note(
+            original, f"NE includes {phrase}."
+        )
 
     before, after = verse.split(marker, 1)
     if kind == "include":
@@ -248,7 +268,7 @@ def apply_phrase(verse: str, ident: str, kind: str, phrase: str) -> tuple[str, s
             head = before[:close_at].rstrip()
             return (
                 _tidy(head + " " + inserted + RED_CLOSE + marker + after),
-                f"NE does not include {inserted}.",
+                finish_note(original, f"NE does not include {inserted}."),
             )
         if after.lstrip().startswith(RED_OPEN):
             return (
@@ -261,11 +281,11 @@ def apply_phrase(verse: str, ident: str, kind: str, phrase: str) -> tuple[str, s
                     + marker
                     + after
                 ),
-                f"NE does not include {inserted}.",
+                finish_note(original, f"NE does not include {inserted}."),
             )
         return (
             _tidy(before.rstrip() + " " + inserted + " " + marker + after),
-            f"NE does not include {inserted}.",
+            finish_note(original, f"NE does not include {inserted}."),
         )
 
     visible = plain(before)
@@ -313,8 +333,8 @@ def apply_phrase(verse: str, ident: str, kind: str, phrase: str) -> tuple[str, s
     new_before += tags
     joiner = "" if new_before.endswith(">") else " "
     nestle = " ".join(word for word in nestle_words if word)
-    note = f"NE reads {nestle}." if nestle else f"NE does not include {rest}."
-    return _tidy(new_before + joiner + marker + after), note
+    clause = f"NE reads {nestle}." if nestle else f"NE does not include {rest}."
+    return _tidy(new_before + joiner + marker + after), finish_note(original, clause)
 
 
 def _suffix_words(before: str, phrase: str) -> int:
@@ -357,7 +377,7 @@ def transform(text: str) -> tuple[str, list[str]]:
         if where is None:
             log.append(f"skip {ident}: no marker")
             continue
-        result = apply_phrase(lines[where], ident, kind, phrase)
+        result = apply_phrase(lines[where], ident, kind, phrase, note)
         if result is None:
             log.append(f"skip {ident}: {kind} {phrase[:70]}")
             continue

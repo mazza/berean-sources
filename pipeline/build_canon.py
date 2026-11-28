@@ -252,15 +252,18 @@ def main() -> int:
     write_titles()
     write_index()
     from apply_less_exotic import apply_tree  # noqa: E402
+    from apply_witness import apply_tree as apply_witness  # noqa: E402
     from apply_red_speech import apply_tree as apply_red  # noqa: E402
 
     swapped = apply_tree()
+    witnessed = apply_witness()
     reddened = apply_red()
     print(f"chapters {written}", file=sys.stderr)
     print(
         f"less-exotic {sum(' edit ' in f' {line}' for line in swapped)}",
         file=sys.stderr,
     )
+    print(f"witness {witnessed}", file=sys.stderr)
     print(f"red-speech {reddened}", file=sys.stderr)
     return 0
 

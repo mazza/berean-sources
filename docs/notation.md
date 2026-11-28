@@ -27,11 +27,11 @@ Abbreviations added in this edition:
 |---|---|
 | BGB | Berean Greek Bible |
 
-A note names the edition by its abbreviation. The word-order and compound notes begin with BGB. The same Berean abbreviations also appear inside the brackets kept in the line. That legend is the next section.
+A note names the edition by its abbreviation. The word-order and compound notes begin with BGB. The edition mark is written in the note. The reading line does not keep the brackets. That legend is the next section.
 
 ## Words that stay in the line
 
-A word that is not in Nestle 1904 is marked with the last edition, from left to right, that contains it:
+A word that is not in Nestle 1904 stays in the line. The note marks it with the last edition, from left to right, that contains it, and says what Nestle 1904 has:
 
 | Mark | Edition |
 |---|---|
@@ -46,7 +46,7 @@ This file has no `{TR}` braces in the text. Byzantine words use `⧼BYZ⧽` in t
 
 Parentheses and square brackets are not only those sigla. The same characters are ordinary punctuation, and square brackets also enclose a phrase Berean printed that way. They stay as printed.
 
-`« »` belongs to the word-order note below. The guillemets stay in the line.
+`« »` belongs to the word-order note. The guillemets are not left in the line. The words stay in the order the line already prints.
 
 A star in the DOCX marks a spelling updated from Nestle where NA and SBL agree. The reading keeps that spelling and does not keep the star. The star is not a footnote.
 
