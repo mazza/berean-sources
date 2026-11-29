@@ -306,6 +306,7 @@ class OTConverter:
         if "Psalm" in verses and 119 in verses["Psalm"]:
             print(f"  Psalm 119: {len(verses['Psalm'][119])} verses")
         print("Generating Markdown...")
+        from apply_ot_layout import bind_maqaf
 
         for book in books_order:
             self.lines.append("")
@@ -339,12 +340,12 @@ class OTConverter:
                             letter = chr(ord("a") + cnt)
                             fn_letter_counter[verse] += 1
                             key = f"{book.replace(' ', '_')}_{chapter}_{verse}_{letter}"
-                            chapter_footnotes.append((key, fn_text))
+                            chapter_footnotes.append((key, bind_maqaf(fn_text)))
                             verse_parts.append(f"{heb_word}[^{key}]")
                         else:
                             verse_parts.append(heb_word)
 
-                    hebrew_line = " ".join(verse_parts).strip()
+                    hebrew_line = bind_maqaf(" ".join(verse_parts)).strip()
 
                     # ── Psalm 119: acrostic blocks ───────────────────
                     if book == "Psalm" and chapter == 119 and verse in PSALM_119_ACROSTICS:

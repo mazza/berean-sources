@@ -198,6 +198,24 @@ def accent_rank(token: str) -> int | None:
     return min(ranks) if ranks else None
 
 
+def bind_maqaf(text: str) -> str:
+    """Drop the join-space after a maqaf. The two words stay one printed pair.
+
+    A footnote call may sit on the maqaf word. The space after that call is
+    the same join, so the next Hebrew word stays against the maqaf.
+    """
+    text = re.sub(
+        r"\u05be(\[\^[^\]]+\])[ \t]+(?=[\u0590-\u05ff\ufb1d-\ufb4f])",
+        "\u05be\\1",
+        text,
+    )
+    return re.sub(
+        r"\u05be[ \t]+(?=[\u0590-\u05ff\ufb1d-\ufb4f])",
+        "\u05be",
+        text,
+    )
+
+
 def split_by_weights(tokens: list[str], weights: list[int]) -> list[list[str]]:
     """Cut ``tokens`` into ``len(weights)`` pieces, sized like the VFE lines.
 
@@ -309,6 +327,7 @@ def content_indexes(codes: list[str], tokens: list[str]) -> list[int]:
 
 def format_verse(spec: dict, verse: int, hebrew: str) -> list[str]:
     codes = list(spec.get("lines") or [])
+    hebrew = bind_maqaf(hebrew)
     tokens = hebrew.split(" ") if hebrew else []
     indexes = content_indexes(codes, tokens)
     if not indexes:
@@ -334,7 +353,7 @@ def format_verse(spec: dict, verse: int, hebrew: str) -> list[str]:
             continue
         if index not in index_set:
             continue
-        text = " ".join(parts[cursor]).strip()
+        text = bind_maqaf(" ".join(parts[cursor])).strip()
         # "son-of" is written with a maqaf and belongs on the next name's line.
         if (
             text.endswith("־")
