@@ -57,8 +57,8 @@
       "path": "prepared/hebrew-ot.md",
       "from": "archive/bsb_tables.tsv",
       "script": "pipeline/hebrew_tsv_to_markdown.py",
-      "sha256": "7a43f7de8c6dda359159f64a71fb7ca6cc860ddd88797c44300b1d91b0ef383e",
-      "bytes": 7153620
+      "sha256": "884ba20bb562134326924e5988900c06d072fce026790c0db5d27819fc337d7b",
+      "bytes": 7153452
     },
     {
       "path": "prepared/greek-nt.md",

@@ -106,6 +106,25 @@ def clean_crossref(raw: str) -> str:
     return re.sub(r"^[\s\u00a0]*", "", text).strip()
 
 
+# Consonants of words that carry a glued paragraph samekh. Checked
+# against the Westminster Leningrad Codex: the samekh is not in the word.
+GLUED_PARAGRAPH = {
+    "המחנה", "ישראל", "גבר", "רעך", "הוא", "המים", "איש", "עשה", "והרגני",
+    "הזה", "דוד", "האלה", "ביהוה", "לעבדך", "לדוד", "ליהוה", "בדרך", "הגתי",
+    "ארצה", "וימת", "יהוה", "הנטפתי", "המעכתי", "מצבה", "העמני", "העם",
+    "למלך", "יצחק", "ואונם", "דישון", "הדד", "מאד", "בנימן", "געש", "העשירי",
+    "ברכיהו", "לדויד", "לתשועה", "מחלקות", "המלך", "זכרי", "זכריהו", "עדיאל",
+    "הגדרי", "המזרקות", "בחור", "אלף", "בירושלם", "עמון", "צאן", "אליו",
+    "ואלף", "בערים", "האלהים", "גרשם", "דניאל", "שכניה", "ירחו", "הקוץ",
+    "משיזבאל", "צורפים", "ביתו", "ביתם", "שני", "וחמשה", "חזקיהו", "אליהם",
+    "הימים", "מזבחותם",
+}
+
+
+def _consonants(text: str) -> str:
+    return "".join(ch for ch in text if "\u05d0" <= ch <= "\u05ea")
+
+
 def clean_hebrew_word(raw: str) -> str:
     """Normalize WLC cell text from BSB tables for continuous Markdown."""
     if not raw:
@@ -115,9 +134,14 @@ def clean_hebrew_word(raw: str) -> str:
     # split words (e.g. אֱ + ZWJ + ֽלֹהִים). Not part of the Hebrew reading.
     for ch in ("\u200d", "\u200c", "\u200e", "\u200f", "\ufeff"):
         text = text.replace(ch, "")
-    # Petuhah/setumah markers sometimes appended after sof pasuq in the TSV.
-    # Keep the sof pasuq; drop only the paragraph letter (not real morphology).
-    text = re.sub(r"׃[ספ]+$", "׃", text)
+    # Petuhah (פ) and setumah (ס) are paragraph marks. They are sometimes
+    # glued to the last word, with or without a sof pasuq, and sometimes
+    # with an inverted nun (׆). They are not part of the word.
+    text = re.sub(r"׃[\u05c6ספ]+$", "׃", text)
+    letters = _consonants(text)
+    # The set stores the word without the extra samekh.
+    if text.endswith("ס") and _consonants(text[:-1]) in GLUED_PARAGRAPH:
+        text = text[:-1]
     return text.strip()
 
 
@@ -335,6 +359,8 @@ class OTConverter:
                     # Build verse text + footnote markers
                     verse_parts = []
                     for _sort_idx, heb_word, fn_text in sorted_words:
+                        if _consonants(heb_word) in {"ס", "פ"}:
+                            continue
                         if fn_text:
                             cnt = fn_letter_counter[verse]
                             letter = chr(ord("a") + cnt)
