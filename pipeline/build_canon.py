@@ -255,9 +255,17 @@ def main() -> int:
     from apply_witness import apply_tree as apply_witness  # noqa: E402
     from apply_plain_notes import apply_tree as apply_plain  # noqa: E402
     from apply_red_speech import apply_tree as apply_red  # noqa: E402
+    from greek_orthography import apply_reading_orthography  # noqa: E402
 
     swapped = apply_tree()
     witnessed = apply_witness()
+    adjusted = 0
+    for path in sorted(CANON.rglob("*.md")):
+        original = path.read_text(encoding="utf-8")
+        revised = apply_reading_orthography(original)
+        if revised != original:
+            path.write_text(revised, encoding="utf-8")
+            adjusted += 1
     plain = apply_plain()
     reddened = apply_red()
     print(f"chapters {written}", file=sys.stderr)
@@ -266,6 +274,7 @@ def main() -> int:
         file=sys.stderr,
     )
     print(f"witness {witnessed}", file=sys.stderr)
+    print(f"orthography {adjusted}", file=sys.stderr)
     print(f"plain {plain}", file=sys.stderr)
     print(f"red-speech {reddened}", file=sys.stderr)
     return 0

@@ -104,7 +104,7 @@ Five marks keep a different spelling. The line uses that reading. The intermedia
 | `Μή¦Ποτε` | `Μήποτε` |
 | `καθ‿ εἷς` | `καθ’ εἷς` |
 
-A wrong letter, accent, or breathing in the DOCX is corrected from `pipeline/errata.tsv`. These five readings are not rows there.
+A wrong letter, accent, or breathing in the DOCX is corrected from `pipeline/errata.tsv`. These five readings are not rows there. `pipeline/greek_orthography.py` then applies the accent rules of the language: an oxytone acute becomes grave before another word, the acute returns before punctuation, and an enclitic does not move that acute. A circumflex is left alone. The same step repairs a few accents the morphology does not allow, such as the nominative `ἑστῶς`.
 
 A mark at the end of a paragraph quotes the first Greek word of the next line. Acts 4:25 is that case: the line ends at `Ἵνα`, and the note quotes `Ἵνα‿ Τί`.
 

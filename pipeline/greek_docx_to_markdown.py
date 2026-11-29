@@ -1118,6 +1118,9 @@ class BGBConverter:
             result, self.spelling_sites, self.notation_index
         )
         self.notation_counts["spelling"] = spelling
+        from greek_orthography import apply_greek_orthography
+
+        result = apply_greek_orthography(result)
         return result.strip() + "\n"
 
 

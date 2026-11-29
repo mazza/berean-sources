@@ -10,9 +10,9 @@ the end of the verse and opens again after that verse number. A span
 does not run on into the next chapter: each chapter file ends closed.
 
 Three narrator asides that the download colored red are put back
-outside the span. Luke 15:11 ``Εἶπεν δέ`` introduces the parable. John
+outside the span. Luke 15:11 ``Εἶπεν δὲ`` introduces the parable. John
 7:22's parenthesis is the evangelist's. ``ὁ ἀναγινώσκων νοείτω`` in
-Matthew 24:15 and Mark 13:14 is the same kind of aside. A ``Εἶπεν δέ``
+Matthew 24:15 and Mark 13:14 is the same kind of aside. A ``Εἶπεν δὲ``
 inside a parable stays red, because that is still Jesus speaking.
 """
 
@@ -35,8 +35,8 @@ INDENT_RE = re.compile(r"(?:[ \t]|&nbsp;|>)*")
 NARRATOR: tuple[tuple[str, str, str], ...] = (
     (
         "Luke 15:11",
-        RED + "Εἶπεν δέ “Ἄνθρωπός τις εἶχεν δύο υἱούς.</span>",
-        "Εἶπεν δέ " + RED + "“Ἄνθρωπός τις εἶχεν δύο υἱούς.</span>",
+        RED + "Εἶπεν δὲ “Ἄνθρωπός τις εἶχεν δύο υἱούς.</span>",
+        "Εἶπεν δὲ " + RED + "“Ἄνθρωπός τις εἶχεν δύο υἱούς.</span>",
     ),
     (
         "John 7:22",

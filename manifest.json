@@ -64,8 +64,8 @@
       "path": "prepared/greek-nt.md",
       "from": "archive/bgb.docx",
       "script": "pipeline/greek_docx_to_markdown.py",
-      "sha256": "61bff77f92dc1c8dfa96363290929166a4d37d7b17f61f461ee4e016da4c7621",
-      "bytes": 2042201
+      "sha256": "3ec289738e295636c3cd8f993d796443061bef23d857afa98c3e9ea89cc56e56",
+      "bytes": 2042265
     }
   ],
   "extras": [
