@@ -457,7 +457,13 @@ def add_nestle(chunk: str, usfm: str, chapter: int, verse: int, nestle: dict, no
             if kind == "insert" and len(folded_quoted) == 1 and len(folded_quoted[0]) == 1:
                 # An elided δέ shows up as δ. "NE does not include δ" is not a reading.
                 continue
-            if tag == "insert" and any(ne_count.get(fold(word), 0) for word in quoted):
+            # A phrase Nestle lacks is named whole. A later καί does not
+            # shorten it. A single repeated word still uses Nestle's window.
+            if (
+                tag == "insert"
+                and len(quoted) < 2
+                and any(ne_count.get(fold(word), 0) for word in quoted)
+            ):
                 # A word of the addition also stands elsewhere. Name the words
                 # that do not, when that run is the addition. Otherwise name
                 # Nestle's sequence, so the note does not say Nestle lacks a

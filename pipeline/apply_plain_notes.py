@@ -177,9 +177,9 @@ def order_note(quote: str, line_words: list[str], sbl_words: list[str]) -> str:
     else:
         line = f"Berean records the orders {left} and {right}."
     if sbl_right and not sbl_left:
-        other = f"SBL orders them {right}."
+        other = f"SBL has {right} and does not have {left} as that phrase."
     elif sbl_left and not sbl_right:
-        other = f"SBL orders them {left}."
+        other = f"SBL has {left} and does not have {right} as that phrase."
     elif sbl_left and sbl_right:
         left_at = phrase_at(sbl_words, greek_words(left))
         right_at = phrase_at(sbl_words, greek_words(right))

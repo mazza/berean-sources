@@ -44,7 +44,7 @@ A word that is not in Nestle 1904 stays in the line. The note marks it with the 
 
 This file has no `{TR}` braces, no `(WH)`, and no `[NA]`. Those three are in Berean's published legend and are not in `archive/bgb.docx`. Byzantine words use `⧼BYZ⧽` in two places: 1 Corinthians 16:24 and Revelation 22:21. The Nestle brackets are `〈 〉` in the DOCX and `〈 〉` after NFC.
 
-Parentheses and square brackets are not only those sigla. The same characters are ordinary punctuation, and square brackets also enclose a phrase Berean printed that way. They stay as printed.
+A square bracket or a parenthesis around a Greek phrase is not sentence punctuation and not the `[NA]` siglum. The phrase stays in the line, and the marks come off. Where the verse does not already quote that phrase, the note says Nestle 1904 does not include it, or quotes the Nestle words that stand in its place. A parenthesis that names a parallel passage stays, because that heading is English. Two orphan `]]` closers, at Luke 24:12 and Luke 24:40, are the end of the double brackets Westcott and Hort put around those whole verses. The note says that edition keeps the verse in print and marks it as an interpolation.
 
 `« »` belongs to the word-order note, except one span. The guillemets are not left in the line. The words stay in the order the line already prints. In Mark 16 the guillemets open at verse 9 and close at verse 20, with no arrow. That span is the longer ending. The note says so. Every other `« »` in this file stands next to `⇔`.
 

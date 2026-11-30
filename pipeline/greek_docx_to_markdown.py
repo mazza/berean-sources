@@ -955,7 +955,9 @@ class BGBConverter:
         flush_buf()
         if pending:
             raise SystemExit(f"notation notes not placed: {sorted(pending)}")
-        return "".join(parts).replace("\xa0", " ")
+        text = "".join(parts).replace("\xa0", " ")
+        # One cross-reference is enough. Romans 9:7 names the same note twice.
+        return re.sub(r"(\[\^[^\]]+\])\1+", r"\1", text)
 
     def convert(self) -> str:
         self.lines.append(PROVENANCE_COMMENT.rstrip())

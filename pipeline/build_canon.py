@@ -34,6 +34,8 @@ SOURCES = (
 )
 EDITION = "berean"
 FN_RE = re.compile(r"\[\^((?:[A-Za-z0-9]+_)*)(\d+)_(\d+)_([a-z]+)\]")
+# Romans 9:7 calls the same cross-reference twice, with nothing between the calls.
+REPEATED_CALL = re.compile(r"(\[\^[^\]]+\])\1+")
 DEF_RE = re.compile(
     r"^\[\^((?:[A-Za-z0-9]+_)*)(\d+)_(\d+)_([a-z]+)\]:\s*(.*)$"
 )
@@ -52,7 +54,8 @@ BR_RE = re.compile(r"<br\s*/?>", re.I)
 
 
 def rewrite_ids(text: str) -> str:
-    return FN_RE.sub(lambda match: f"[^{footnote_id(match)}]", text)
+    text = FN_RE.sub(lambda match: f"[^{footnote_id(match)}]", text)
+    return REPEATED_CALL.sub(r"\1", text)
 
 
 def clean_heading(line: str) -> list[str]:
@@ -254,8 +257,9 @@ def main() -> int:
     from apply_less_exotic import apply_tree  # noqa: E402
     from apply_witness import apply_tree as apply_witness  # noqa: E402
     from apply_plain_notes import apply_tree as apply_plain  # noqa: E402
+    from apply_brackets import apply_tree as apply_brackets  # noqa: E402
     from apply_red_speech import apply_tree as apply_red  # noqa: E402
-    from greek_orthography import apply_reading_orthography  # noqa: E402
+    from greek_orthography import apply_late_notes, apply_reading_orthography  # noqa: E402
 
     swapped = apply_tree()
     witnessed = apply_witness()
@@ -267,6 +271,14 @@ def main() -> int:
             path.write_text(revised, encoding="utf-8")
             adjusted += 1
     plain = apply_plain()
+    brackets = apply_brackets()
+    late = 0
+    for path in sorted(CANON.rglob("*.md")):
+        original = path.read_text(encoding="utf-8")
+        revised = apply_late_notes(original)
+        if revised != original:
+            path.write_text(revised, encoding="utf-8")
+            late += 1
     reddened = apply_red()
     print(f"chapters {written}", file=sys.stderr)
     print(
@@ -276,6 +288,8 @@ def main() -> int:
     print(f"witness {witnessed}", file=sys.stderr)
     print(f"orthography {adjusted}", file=sys.stderr)
     print(f"plain {plain}", file=sys.stderr)
+    print(f"brackets {brackets}", file=sys.stderr)
+    print(f"late-notes {late}", file=sys.stderr)
     print(f"red-speech {reddened}", file=sys.stderr)
     return 0
 
