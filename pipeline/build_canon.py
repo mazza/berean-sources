@@ -40,6 +40,33 @@ DEF_RE = re.compile(
     r"^\[\^((?:[A-Za-z0-9]+_)*)(\d+)_(\d+)_([a-z]+)\]:\s*(.*)$"
 )
 DEFINITIONS: dict[str, str] = {}
+# Calls of these notes are removed. The notes explain an English rendering.
+ENGLISH_NOTES: set[str] = set()
+_TEXTUAL_NOTE = re.compile(
+    r"^(?:BYZ\b|TR\b|NE\b|NA\b|SBL\b|WH\b|BGB\b|MT\b|LXX\b|DSS\b|SP\b|"
+    r"GOC\b|ECM\b|Also attested|Some |Many |Most |Texts vary|The earliest|"
+    r"Hebrew;|Cited in |See |cf\. )"
+)
+_CITATION = re.compile(
+    r"^(?:[1-3] )?(?:Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|"
+    r"Judges|Ruth|Samuel|Kings|Chronicles|Ezra|Nehemiah|Esther|Job|"
+    r"Psalm|Psalms|Proverbs|Ecclesiastes|Song of Solomon|Isaiah|Jeremiah|"
+    r"Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|"
+    r"Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|"
+    r"John|Acts|Romans|Corinthians|Galatians|Ephesians|Philippians|"
+    r"Colossians|Thessalonians|Timothy|Titus|Philemon|Hebrews|James|Peter|"
+    r"Jude|Revelation) \d+:\d+"
+)
+
+
+def english_edition_note(text: str) -> bool:
+    """True when the note explains the English edition, not the line.
+
+    ``Or worm`` offers another English word for a Greek word that is already
+    in the verse. A note that names another text, or cites a passage, stays.
+    """
+    text = text.strip()
+    return not (_TEXTUAL_NOTE.match(text) or _CITATION.match(text))
 
 
 def footnote_id(match: re.Match[str]) -> str:
@@ -54,7 +81,14 @@ BR_RE = re.compile(r"<br\s*/?>", re.I)
 
 
 def rewrite_ids(text: str) -> str:
-    text = FN_RE.sub(lambda match: f"[^{footnote_id(match)}]", text)
+    def call(match: re.Match[str]) -> str:
+        ident = footnote_id(match)
+        if ident in ENGLISH_NOTES:
+            return ""
+        return f"[^{ident}]"
+
+    text = FN_RE.sub(call, text)
+    text = re.sub(r" {2,}", " ", text)
     return REPEATED_CALL.sub(r"\1", text)
 
 
@@ -74,6 +108,15 @@ def clean_heading(line: str) -> list[str]:
     return out
 
 
+def record_definition(defined: re.Match[str]) -> None:
+    ident = footnote_id(defined)
+    note = defined.group(5)
+    if english_edition_note(note):
+        ENGLISH_NOTES.add(ident)
+        return
+    DEFINITIONS[ident] = note
+
+
 def chapters_of(text: str) -> list[tuple[object, int, list[str]]]:
     found: list[tuple[object, int, list[str]]] = []
     book = None
@@ -89,6 +132,9 @@ def chapters_of(text: str) -> list[tuple[object, int, list[str]]]:
             buf.pop(0)
         while buf and not buf[-1].strip():
             buf.pop()
+        # Definitions sit after the verses, so the English notes are known
+        # only once the chapter is complete.
+        buf = [rewrite_ids(line) for line in buf]
         found.append((book, number, buf))
         buf = []
 
@@ -109,21 +155,38 @@ def chapters_of(text: str) -> list[tuple[object, int, list[str]]]:
         if number is None:
             defined = DEF_RE.match(raw)
             if defined:
-                DEFINITIONS[footnote_id(defined)] = defined.group(5)
+                record_definition(defined)
             continue
         defined = DEF_RE.match(raw)
         if defined:
-            DEFINITIONS[footnote_id(defined)] = defined.group(5)
+            record_definition(defined)
             continue
         if raw.startswith("### ") or raw.startswith("#### "):
             buf.extend(clean_heading(raw))
         else:
-            buf.append(rewrite_ids(raw))
+            buf.append(raw)
     flush()
     return found
 
 
+def drop_english_calls(text: str) -> str:
+    """Remove a call whose definition was set aside as an English gloss.
+
+    The id is already the published form. ``rewrite_ids`` has run.
+    """
+    def call(match: re.Match[str]) -> str:
+        if match.group(1) in ENGLISH_NOTES:
+            return ""
+        return match.group(0)
+
+    text = re.sub(r"\[\^([0-9A-Z]+_\d+_\d+_[a-z]+)\]", call, text)
+    return re.sub(r" {2,}", " ", text)
+
+
 def render(book, number: int, body: list[str]) -> str:
+    # A definition at the end of the source is known only after every
+    # chapter has been split. Drop its call here, before the notes are listed.
+    body = [drop_english_calls(line) for line in body]
     lines = [
         "<!--",
         f"edition: {EDITION}",
