@@ -48,7 +48,7 @@ A square bracket or a parenthesis around a Greek phrase is not sentence punctuat
 
 `« »` belongs to the word-order note, except one span. The guillemets are not left in the line. The words stay in the order the line already prints. In Mark 16 the guillemets open at verse 9 and close at verse 20, with no arrow. That span is the longer ending. The note says so. Every other `« »` in this file stands next to `⇔`.
 
-A star in the DOCX marks a spelling updated from Nestle where NA and SBL agree. The reading keeps that spelling. Before the English pass, the note is `BGB marks a spelling updated from Nestle where NA and SBL agree: Ἐλθέτω*.` The published note drops the star and does not claim that NA agrees. It says what the line spells, what Nestle 1904 spells, and what SBL spells when the SBL text of the verse can be checked. `apply_witness.py` decides whether that note is kept:
+A star in the DOCX marks a spelling updated from Nestle where NA and SBL agree. The reading keeps that spelling. Before the English pass, the note is `BGB marks a spelling updated from Nestle where NA and SBL agree: Ἐλθέτω*.` The published note drops the star and does not claim that NA agrees. It says what the line spells, what NE spells, and what SBL spells when the SBL text of the verse can be checked. `apply_witness.py` decides whether that note is kept:
 
 - When the word is the Nestle 1904 spelling, the note is removed. The star does not mark a difference from that text. The uncial titles in Matthew 27:37, Mark 15:26, Luke 23:38, and John 19:19 are this case.
 - When the public SBL text has a different word, the published note says that SBL does not spell the line's form. It does not say that SBL agrees. That is John 7:53 and the words in John 8:3–6 and 8:10 that SBL prints differently.
@@ -92,7 +92,7 @@ A chain such as `μὲν‿ οὖν‿ γε` is one note. The reading joins on a
 BGB marks a compound-word variant here: ὅ¦τι.
 ```
 
-The published note says what the line prints and what Nestle 1904 and SBL print, as one word or as separate words. It does not keep `‿` or `¦`.
+The published note says what the line prints and what NE and SBL print, as one word or as separate words. It does not keep `‿` or `¦`.
 
 Five marks keep a different spelling. The line uses that reading. The intermediate note quotes the mark:
 

@@ -114,9 +114,9 @@ def same_surface(words: list[str], phrase: list[str]) -> str | None:
 
 def nestle_english(rest: str) -> str:
     rest = rest.strip()
-    rest = rest.replace("NE does not include", "Nestle 1904 does not include")
-    rest = rest.replace("NE reads", "Nestle 1904 reads")
-    rest = rest.replace("NE includes", "Nestle 1904 includes")
+    rest = rest.replace("Nestle 1904 does not include", "NE does not include")
+    rest = rest.replace("Nestle 1904 reads", "NE reads")
+    rest = rest.replace("Nestle 1904 includes", "NE includes")
     if rest and not rest.endswith("."):
         rest += "."
     return rest
@@ -139,7 +139,7 @@ def spelling_note(word: str, rest: str, ne_words: list[str], sbl_words: list[str
     if nestle:
         bits.append(nestle)
     elif twin and fold(twin) != fold(word):
-        bits.append(f"Nestle 1904 spells {twin}.")
+        bits.append(f"NE spells {twin}.")
     if sbl:
         if sbl == word or fold(sbl) == fold(" ".join(phrase)):
             bits.append("SBL spells the line's form.")
@@ -221,9 +221,9 @@ def compound_note(quote: str, ne_words: list[str], sbl_words: list[str]) -> str:
     if extra:
         bits.append(extra)
     elif nestle_joined and not nestle_split:
-        bits.append(f"Nestle 1904 prints {nestle_joined} as one word.")
+        bits.append(f"NE prints {nestle_joined} as one word.")
     elif nestle_split and not nestle_joined:
-        bits.append(f"Nestle 1904 prints {nestle_split} as separate words.")
+        bits.append(f"NE prints {nestle_split} as separate words.")
     if sbl_joined and not sbl_split:
         bits.append(f"SBL prints {sbl_joined} as one word.")
     elif sbl_split and not sbl_joined:
@@ -250,9 +250,9 @@ def ne_note(phrase: str, rest: str, ne_words: list[str], sbl_words: list[str]) -
     in_ne = bool(words) and contains(ne_words, words)
     in_sbl = bool(words) and contains(sbl_words, words)
     if in_ne:
-        lead = f"Nestle 1904 reads {shown}."
+        lead = f"NE reads {shown}."
     else:
-        lead = f"Berean marks {shown} as a Nestle 1904 reading. Nestle 1904 does not contain that phrase in this verse."
+        lead = f"Berean marks {shown} as an NE reading. NE does not contain that phrase in this verse."
     if in_sbl:
         other = "SBL also reads it in this verse."
     else:
