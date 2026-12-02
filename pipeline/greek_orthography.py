@@ -56,9 +56,11 @@ INTERROGATIVE = _forms(
 # οὔ “no” is not here: it takes a smooth breathing and an acute, or a grave
 # when another word follows. A circumflex on it is the other word, οὗ.
 LEXICAL = (
-    # Nominative of the perfect participle is circumflex, never grave.
-    ("ἑστὼς", "\u1f11\u03c3\u03c4\u1ff6\u03c2"),
-    ("Ἑστὼς", "\u1f19\u03c3\u03c4\u1ff6\u03c2"),
+    # ἑσταώς contracts to the oxytone ἑστώς. The circumflex belongs to
+    # ἑστῶσα and ἑστῶτος, not to this nominative. Sandhi then graves it
+    # when another word follows, as in ἐφεστὼς.
+    ("ἑστῶς", "ἑστώς"),
+    ("Ἑστῶς", "Ἑστώς"),
     ("Κηρῦξαι", "Κηρύξαι"),
     ("κηρῦξαι", "κηρύξαι"),
     ("κήρυξ", "κῆρυξ"),
@@ -541,6 +543,17 @@ REGEX_REPAIRS = (
 )
 
 NOTE_REPAIRS = (
+    # No manuscript ends Mark after verse 9. The short ending stops at verse 8.
+    (
+        "Some manuscripts end the Gospel of Mark after verse 8 or 9.",
+        "Some early manuscripts end the Gospel of Mark after verse 8.",
+    ),
+    ("Many Sources", "Many sources"),
+    # The words in the line are the Greek the other editions lack.
+    (
+        "SBL, NE, WH, and BYZ do not include as their God",
+        "SBL, NE, WH, and BYZ do not include αὐτῶν θεός.",
+    ),
     ("NE does not include Σιδῶνος Καὶ.", "NE does not include καὶ Σιδῶνος."),
     # ἤ opens the next question. It is not part of the bread clause Nestle lacks.
     (
@@ -575,6 +588,23 @@ NOTE_REPAIRS = (
         "NE reads ὑμῖν ἵνα εἰδῆτε ὅτι ζωὴν ἔχετε αἰώνιον τοῖς πιστεύουσιν εἰς τὸ ὄνομα τοῦ Υἱοῦ τοῦ Θεοῦ.",
     ),
     ("NA does Not include δὲ", "NA does not include δὲ"),
+    # The second sentence repeats the first. NE is one of those editions.
+    (
+        "SBL, WH, and NA do not include Ἀμήν. NE does not include Ἀμήν.",
+        "SBL, WH, NE, and NA do not include Ἀμήν.",
+    ),
+    # Initial rho takes the rough breathing.
+    ("ῤεραντισμένον", "ῥεραντισμένον"),
+    # The omission note had no sentence period.
+    (
+        "BYZ and TR κατακαήσεται; SBL, NE, WH ἔργα εὑρεθήσεται",
+        "BYZ and TR κατακαήσεται; SBL, NE, WH ἔργα εὑρεθήσεται.",
+    ),
+    # Verse 35 is the mill. The field, and Matthew 24:40, are verse 36.
+    (
+        "NE does not include δύο ἔσονται ἐν τῷ ἀγρῷ ὁ εἷς παραληφθήσεται καὶ ὁ ἕτερος ἀφεθήσεται.",
+        "NE does not include δύο ἔσονται ἐν τῷ ἀγρῷ ὁ εἷς παραληφθήσεται καὶ ὁ ἕτερος ἀφεθήσεται. See Matthew 24:40.",
+    ),
     # The Byzantine phrase keeps ὅτι. Nestle lacks only δῆλον.
     (
         "BYZ and TR κόσμον, δῆλον. NE reads ὅτι.",
@@ -612,6 +642,130 @@ LATE_NOTES = (
 )
 
 
+# An elided preposition keeps the apostrophe. κατά, διά, and παρά are
+# full forms: the stem here is a whole word, then a vowel.
+_ELISION_STEM = (
+    "ἀλλ|ἀπ|ἐπ|μεθ|μετ|καθ|δι|ἐφ|ἀφ|ὑπ|ὑφ|ἀνθ|ἀντ|κατ|παρ|"
+    "Ἀλλ|Ἀπ|Ἐπ"
+)
+_ELISION_BEFORE_VOWEL = re.compile(
+    rf"(?<![\u0370-\u03FF\u1F00-\u1FFF])({_ELISION_STEM})"
+    rf"(?=\s+([\u0370-\u03FF\u1F00-\u1FFF]+))"
+)
+_ELISION_BEFORE_PERIOD = re.compile(
+    r"(?<![\u0370-\u03FF\u1F00-\u1FFF])(δι|ἐφ|ἀφ)(?=\.)"
+)
+_APOSTROPHE = "\u2019"
+
+
+def _vowel_word(word: str) -> bool:
+    for ch in unicodedata.normalize("NFD", word):
+        if unicodedata.category(ch) == "Mn":
+            continue
+        return ch.lower() in "αεηιουω"
+    return False
+
+
+def _coronis(stem: str, source: str) -> str:
+    """Use the coronis this note already quotes, otherwise U+2019."""
+    if (stem + "\u1fbd") in source or (stem + "\u1fbf") in source:
+        return "\u1fbd"
+    return _APOSTROPHE
+
+
+def restore_note_elision(tail: str) -> str:
+    """Put the coronis back on an elided word in a footnote.
+
+    The tokenizers keep the Greek letters and drop the apostrophe, so
+    ἀλλ’ ἐπὶ was published as ἀλλ ἐπὶ. The full forms κατά, διά, and
+    παρά are not stems: a letter still follows them. A stem that the
+    note already quotes with the Greek koronis keeps that character.
+    """
+    source = tail
+
+    def before_vowel(match: re.Match[str]) -> str:
+        if not _vowel_word(match.group(2)):
+            return match.group(0)
+        return match.group(1) + _coronis(match.group(1), source)
+
+    def before_period(match: re.Match[str]) -> str:
+        return match.group(1) + _coronis(match.group(1), source)
+
+    tail = _ELISION_BEFORE_VOWEL.sub(before_vowel, tail)
+    return _ELISION_BEFORE_PERIOD.sub(before_period, tail)
+
+
+def quote_hestos(tail: str) -> str:
+    """ἑστώς is an oxytone. Grave only when a Greek word follows in the note."""
+
+    def repl(match: re.Match[str]) -> str:
+        word = match.group(0)
+        if word.startswith("Ἑ"):
+            acute, grave = "Ἑστώς", "Ἑστὼς"
+        else:
+            acute, grave = "ἑστώς", "ἑστὼς"
+        nxt = tail[match.end() :]
+        if re.match(r"\s*[\u0370-\u03FF\u1F00-\u1FFF]", nxt):
+            return grave
+        return acute
+
+    return re.sub(
+        r"(?<![\u0370-\u03FF\u1F00-\u1FFF])[ἑἙ]στῶς(?![\u0370-\u03FF\u1F00-\u1FFF])",
+        repl,
+        tail,
+    )
+
+
+def acute_when_alone(tail: str) -> str:
+    """A cited word takes the acute when no Greek word stands next to it.
+
+    Before a period, or before English such as ``and``, the grave is the
+    pause form. Ἐλιακεὶμ stays grave in ``Ἐλιακείμ Ἐλιακεὶμ`` because the
+    Greek word before it is part of the same quotation.
+    """
+
+    def repl(match: re.Match[str]) -> str:
+        word = match.group(0)
+        accent = (_ultima(word) or ("none", 0, 0))[0]
+        if accent != "grave":
+            return word
+        before = tail[: match.start()]
+        after = tail[match.end() :]
+        if re.search(r"[\u0370-\u03FF\u1F00-\u1FFF]\s*$", before):
+            return word
+        if re.match(r"\s*[\u0370-\u03FF\u1F00-\u1FFF]", after):
+            return word
+        return _set_ultima(word, "acute")
+
+    return re.sub(
+        r"(?<![\u0370-\u03FF\u1F00-\u1FFF])[\u0370-\u03FF\u1F00-\u1FFF]+",
+        repl,
+        tail,
+    )
+
+
+def dedupe_note_sentences(tail: str) -> str:
+    """Drop a sentence that repeats the previous one in the same note.
+
+    Accent repair can make ``NE reads Δαυεὶδ`` and ``NE reads Δαυείδ``
+    the same sentence. One of them stays.
+    """
+    ending = "\n" if tail.endswith("\n") else ""
+    lines: list[str] = []
+    for line in tail.splitlines():
+        if "]: " not in line:
+            lines.append(line)
+            continue
+        prefix, body = line.split("]: ", 1)
+        kept: list[str] = []
+        # A spaced dot in ". . ." is not the end of a sentence.
+        for part in re.split(r"(?<=[^\s.]\.)\s+", body):
+            if part and part not in kept:
+                kept.append(part)
+        lines.append(prefix + "]: " + " ".join(kept))
+    return "\n".join(lines) + ending
+
+
 def apply_late_notes(text: str) -> str:
     """Add what Nestle reads when a repair has already changed the line."""
     head, sep, tail = text.partition("\n[^")
@@ -622,6 +776,10 @@ def apply_late_notes(text: str) -> str:
         if count != 1:
             raise SystemExit(f"late note matched {count}, expected 1: {source}")
         tail = tail.replace(source, target, 1)
+    if sep:
+        tail = dedupe_note_sentences(
+            acute_when_alone(quote_hestos(restore_note_elision(tail)))
+        )
     return head + sep + tail
 
 
@@ -723,6 +881,20 @@ def apply_reading_orthography(text: str) -> str:
         if tail.count(marked) > 1:
             raise SystemExit(f"note repair matched {tail.count(marked)}, expected at most 1")
         tail = tail.replace(marked, "NE reads αὐτοῦ.", 1)
+    # The fuller note already says NE lacks these words.
+    fuller = "SBL, NE, WH, and BYZ do not include αὐτῶν θεός."
+    combined = head + sep + tail
+    if fuller in combined:
+        match = re.search(
+            r"\n\[\^([^\]]+)\]: NE does not include αὐτῶν θεός\.\n",
+            combined,
+        )
+        if match:
+            ident = match.group(1)
+            combined = combined.replace(match.group(0), "\n")
+            combined = combined.replace(f"[^{ident}]", "")
+            combined = re.sub(r" {2,}", " ", combined)
+            head, sep, tail = combined.partition("\n[^")
     revised = apply_greek_orthography(head, repairs=False) + sep + tail
     # Dropping a note leaves a gap in the chapter's letter order.
     from build_canon import assign_chapter_letters

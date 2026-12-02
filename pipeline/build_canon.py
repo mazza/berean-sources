@@ -67,7 +67,7 @@ _BOOK = (
     r"Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|"
     r"Luke|John|Acts|Romans|Corinthians|Galatians|Ephesians|Philippians|"
     r"Colossians|Thessalonians|Timothy|Titus|Philemon|Hebrews|James|"
-    r"Peter|Jude|Revelation)"
+    r"Peter|Jude|Revelation|Esdras)"
 )
 _FIRST_REF = rf"{_BOOK} \d+(?::\d+(?:[-–]\d+)?)?(?:,\s*\d+(?::\d+(?:[-–]\d+)?)?)*"
 _NEXT_REF = rf"(?:{_BOOK} )?\d+(?::\d+(?:[-–]\d+)?)?(?:,\s*\d+(?::\d+(?:[-–]\d+)?)?)*"
@@ -88,6 +88,20 @@ def english_edition_note(text: str) -> bool:
         "Some texts break",
         "MT; or ",
     )):
+        return True
+    # Jasher 88 is a modern book, not the book named in Joshua 10.
+    if re.fullmatch(r"See Jasher \d+:\d+\.?", text):
+        return True
+    # The next verse already cites the parallel. Luke 17:35 cites the field
+    # parallel, which belongs on verse 36.
+    if text in {
+        "See Mark 9:29.",
+        "See Luke 19:10.",
+        "See Isaiah 66:24, Mark 9:48.",
+        "See Matthew 6:15.",
+        "See Matthew 27:15 and Mark 15:6.",
+        "See Matthew 24:40.",
+    }:
         return True
     return not (_TEXTUAL_NOTE.match(text) or _CITATION.match(text))
 
@@ -174,6 +188,13 @@ def apply_lxx_locus(text: str, ident: str) -> str:
     return re.sub(r"\bLXX\b", marked, text, count=1)
 
 
+def _ensure_period(text: str) -> str:
+    """Add a sentence period unless the italic already ends with one."""
+    if re.search(r"[.?!](?:</i>)?\s*$", text):
+        return text
+    return text + "."
+
+
 def _finish_clause(bit: str) -> str:
     bit = re.sub(r"\s+", " ", bit).strip(" ,;")
     if not bit:
@@ -193,35 +214,75 @@ def _english_list(names: list[str]) -> str:
     return ", ".join(names[:-1]) + ", and " + names[-1]
 
 
+def _scripture_ref(text: str) -> str:
+    """The scripture reference at the start of ``text``.
+
+    A witness name or the word ``and`` before the reference is skipped.
+    The reference stops before a remark such as ``and similarly`` or
+    ``and Syriac``.
+    """
+    text = re.sub(
+        r"^(?:(?:LXX|SP|Syriac|Vulgate|DSS|Targum(?: Yonaton)?|"
+        r"Arabic|Hebrew|MT|and|,)\s+)+",
+        "",
+        text.lstrip(),
+        flags=re.I,
+    )
+    # ", and 34" is another verse. "and 1 Samuel" is the next book:
+    # a bare number stops only when a capitalized name follows it.
+    verse = re.match(
+        r"(?i)((?:the total in )?verses?\s+\d+(?:[-–]\d+)?"
+        r"(?:\s*(?:,|,?\s+and)\s+\d+(?:[-–]\d+)?(?!(?-i:\s+[A-Z][a-z])))*)",
+        text,
+    )
+    if verse:
+        ref = re.sub(r"\s+", " ", verse.group(1)).strip()
+        rest = text[verse.end() :]
+        more = re.match(
+            rf"(?i)((?:\s*(?:,|,?\s+and)\s+{_BOOK}\s+\d+"
+            rf"(?::\d+(?:[-–]\d+)?)?)*)",
+            rest,
+        )
+        if more and more.group(1).strip():
+            ref += re.sub(r"\s+", " ", more.group(1))
+        return ref.strip(" ,")
+    more = rf"(?:\s*(?:,|,?\s+and)\s+(?:{_BOOK}\s+)?\d+(?::\d+(?:[-–]\d+)?)?)*"
+    book = re.match(rf"(?i)({_BOOK}\s+\d+(?::\d+(?:[-–]\d+)?)?{more})", text)
+    if book:
+        return re.sub(r"\s+", " ", book.group(1)).strip(" ,")
+    return ""
+
+
 def _citation_bits(plain: str) -> list[str]:
     found: list[str] = []
     cited = re.search(r"(?i)\bcited in\s+(.+?)(?:\.|$)", plain)
     if cited:
         found.append(_finish_clause("Cited in " + cited.group(1)))
     also = re.search(
-        r"(?i)\balso in verses?\s+\d+(?:\s*(?:,|and)\s*\d+)*",
+        r"(?i)\balso in verses?\s+\d+(?:[-–]\d+)?"
+        r"(?:\s*(?:,|,?\s+and)\s+\d+(?:[-–]\d+)?)*",
         plain,
     )
     if also:
         found.append(_finish_clause(also.group(0)))
-    for match in re.finditer(r"(?i)\bsee(?: also)?\b\s+([^.;()]+)", plain):
-        chunk = re.sub(
-            r"(?i)\b(?:LXX|SP|Syriac|Vulgate|DSS|Targum(?: Yonaton)?|"
-            r"Arabic|Hebrew|MT)\b",
-            " ",
-            match.group(0),
-        )
-        chunk = re.sub(r"\s+", " ", chunk).strip(" ,")
-        chunk = re.sub(r"(?i)^(see(?: also)?)\s+(?:and\s+)+", r"\1 ", chunk)
-        if not re.search(r"\d", chunk) or not chunk.lower().startswith("see"):
+    also_refs: list[str] = []
+    also_at: int | None = None
+    for match in re.finditer(r"(?i)\bsee(?: also)?\b", plain):
+        ref = _scripture_ref(plain[match.end() :])
+        if not ref or not re.search(r"\d", ref):
             continue
-        found.append(_finish_clause(chunk))
+        if match.group(0).lower().endswith("also"):
+            if also_at is None:
+                also_at = len(found)
+                found.append("")
+            also_refs.append(ref)
+            continue
+        found.append(_finish_clause(f"See {ref}"))
+    if also_refs and also_at is not None:
+        found[also_at] = _finish_clause("See also " + _english_list(also_refs))
     parallel = re.search(r"(?i)parallel text at\s+([^.;]+)", plain)
     if parallel:
         found.append(_finish_clause("See " + parallel.group(1)))
-    total = re.search(r"(?i)see the total in verse \d+", plain)
-    if total:
-        found.append(_finish_clause(total.group(0)))
     unique: list[str] = []
     for bit in found:
         if bit and bit not in unique:
@@ -262,12 +323,39 @@ def lxx_note(text: str, greek: str, absent: bool, omit: bool) -> str:
             ]
     parts: list[str] = []
     listed = _english_list(names)
-    if listed:
-        parts.append(listed + ".")
-    parts.append(head)
+    # "Vulgate." before the Greek left it unclear which text that witness
+    # follows. The name stays. No Latin or Syriac is invented.
+    if listed and not omit:
+        parts.append(f"LXX reads {greek} (similarly {listed}).")
+    else:
+        parts.append(head)
     parts.extend(_citation_bits(plain))
     parts.extend(_commentary_bits(plain))
     return " ".join(parts)
+
+
+_FNV_SPAN = re.compile(r"<span\s+class=\|fnv\|>.*?</span>", re.I)
+_TRANSLATOR_GLOSS = re.compile(
+    r";\s*(?:some|many|most) translators\s*<i>.*?</i>",
+    re.I,
+)
+
+
+def strip_leaked_note_markup(text: str) -> str:
+    """Drop verse-number HTML the English edition left inside a note.
+
+    ``<span class=|fnv|>18</span>`` is that edition's verse label, not
+    part of the note. The English rendering wrapped around those labels
+    goes with them. A cross-reference written before it stays.
+    """
+    if "fnv" not in text and "<span" not in text:
+        return text
+    text = _FNV_SPAN.sub("", text)
+    text = re.sub(r"</?span[^>]*>", "", text, flags=re.I)
+    text = _TRANSLATOR_GLOSS.sub("", text)
+    text = re.sub(r"<i>\s*(?:\.\.\.)?\s*</i>", "", text)
+    text = re.sub(r"\s+", " ", text).strip(" ;")
+    return text
 
 
 def polish_note(text: str, ident: str = "") -> str:
@@ -277,7 +365,8 @@ def polish_note(text: str, ident: str = "") -> str:
     ``Quotes Isaiah 7:14.`` LXX Greek comes from Swete. Another witness
     is not given wording this edition does not have.
     """
-    text = re.sub(r"\s+", " ", text.strip())
+    text = strip_leaked_note_markup(re.sub(r"\s+", " ", text.strip()))
+    text = re.sub(r",(\s*</i>)", r"\1", text)
     lxx = LXX_SWETE.get(ident)
     if lxx is not None:
         greek, absent, omit = lxx
@@ -285,7 +374,7 @@ def polish_note(text: str, ident: str = "") -> str:
     elif text in _OT_READINGS:
         text = _OT_READINGS[text]
     elif text.startswith(("Cited in ", "See ", "cf. ")):
-        text = text if text.endswith(".") else text + "."
+        text = _ensure_period(text)
     else:
         match = _REFS.match(text)
         if match is not None:

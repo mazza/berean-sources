@@ -177,9 +177,9 @@ def order_note(quote: str, line_words: list[str], sbl_words: list[str]) -> str:
     else:
         line = f"Berean records the orders {left} and {right}."
     if sbl_right and not sbl_left:
-        other = f"SBL has {right} and does not have {left} as that phrase."
+        other = f"SBL has {right}. SBL does not contain the phrase {left}."
     elif sbl_left and not sbl_right:
-        other = f"SBL has {left} and does not have {right} as that phrase."
+        other = f"SBL has {left}. SBL does not contain the phrase {right}."
     elif sbl_left and sbl_right:
         left_at = phrase_at(sbl_words, greek_words(left))
         right_at = phrase_at(sbl_words, greek_words(right))
@@ -189,7 +189,7 @@ def order_note(quote: str, line_words: list[str], sbl_words: list[str]) -> str:
         else:
             other = f"SBL contains both {left} and {right}."
     else:
-        other = "SBL does not show either phrase in that order."
+        other = "SBL does not contain either phrase in this verse."
     return sentence(line, other, nestle_english(rest))
 
 
@@ -216,20 +216,54 @@ def compound_note(quote: str, ne_words: list[str], sbl_words: list[str]) -> str:
     nestle_split = same_surface(ne_words, parts) if len(parts) > 1 else None
     sbl_joined = same_surface(sbl_words, [joined]) if joined else None
     sbl_split = same_surface(sbl_words, parts) if len(parts) > 1 else None
-    bits = [f"The line prints {printed}."]
     extra = nestle_english(rest)
+    if nestle_joined and not nestle_split:
+        ne_surface, ne_bit = nestle_joined, f"NE prints {nestle_joined} as one word."
+    elif nestle_split and not nestle_joined:
+        ne_surface, ne_bit = nestle_split, f"NE prints {nestle_split} as separate words."
+    else:
+        ne_surface, ne_bit = None, ""
+    if sbl_joined and not sbl_split:
+        sbl_surface, sbl_bit = sbl_joined, f"SBL prints {sbl_joined} as one word."
+    elif sbl_split and not sbl_joined:
+        sbl_surface, sbl_bit = sbl_split, f"SBL prints {sbl_split} as separate words."
+    elif sbl_joined and sbl_split:
+        sbl_surface, sbl_bit = None, "SBL has both the joined and the separated forms in the verse."
+    else:
+        sbl_surface, sbl_bit = None, ""
+    # The mechanical join is not SBL's word. Mark 3:4 drops the nu;
+    # 2 Thessalonians 2:13 is ἀπαρχήν, a different word.
+    if sbl_surface is None and not sbl_bit and joined:
+        # fold() maps final sigma, so the key is not a hand-typed string.
+        wanted = {
+            fold("ἀγαθὸνποιῆσαι"): fold("ἀγαθοποιῆσαι"),
+            fold("ἀπαρχῆς"): fold("ἀπαρχήν"),
+        }.get(fold(joined))
+        if wanted:
+            for word in sbl_words:
+                if fold(word) == wanted:
+                    sbl_surface = word
+                    if wanted == fold("ἀπαρχήν"):
+                        sbl_bit = f"SBL reads {word}."
+                    else:
+                        sbl_bit = f"SBL prints {word} as one word."
+                    break
+    # The line, Nestle, and SBL print the same division. The note adds nothing.
+    if (
+        not extra
+        and ne_surface is not None
+        and sbl_surface is not None
+        and ne_surface == printed
+        and sbl_surface == printed
+    ):
+        return ""
+    bits = [f"The line prints {printed}."]
     if extra:
         bits.append(extra)
-    elif nestle_joined and not nestle_split:
-        bits.append(f"NE prints {nestle_joined} as one word.")
-    elif nestle_split and not nestle_joined:
-        bits.append(f"NE prints {nestle_split} as separate words.")
-    if sbl_joined and not sbl_split:
-        bits.append(f"SBL prints {sbl_joined} as one word.")
-    elif sbl_split and not sbl_joined:
-        bits.append(f"SBL prints {sbl_split} as separate words.")
-    elif sbl_joined and sbl_split:
-        bits.append("SBL has both the joined and the separated forms in the verse.")
+    elif ne_bit:
+        bits.append(ne_bit)
+    if sbl_bit:
+        bits.append(sbl_bit)
     return sentence(*bits)
 
 
@@ -315,18 +349,36 @@ def rewrite_chapter(text: str, usfm: str, chapter: int, nestle: dict, sbl: dict)
         order.append(match.group(1))
         notes[match.group(1)] = match.group(2)
     verses = verse_words(body)
-    for ident, note in list(notes.items()):
+    drop: set[str] = set()
+    seen: dict[tuple[str, str], str] = {}
+    for ident in order:
+        note = notes[ident]
         parts = ident.split("_")
         if len(parts) < 4 or parts[0] != usfm or int(parts[1]) != chapter:
             continue
         verse = int(parts[2])
         key = (usfm, chapter, verse)
         updated = rewrite_note(note, verses.get(verse, []), nestle.get(key, []), sbl.get(key, []))
-        if MARKS.search(updated) or re.search(r"(?<!\*)\*(?!\*)", updated):
+        if updated and (MARKS.search(updated) or re.search(r"(?<!\*)\*(?!\*)", updated)):
             raise SystemExit(f"{usfm} {chapter}:{verse} still has a mark: {updated}")
+        if not updated:
+            drop.add(ident)
+            continue
+        verse_key = "_".join(parts[:3])
+        if (verse_key, updated) in seen:
+            drop.add(ident)
+            continue
+        seen[(verse_key, updated)] = ident
         notes[ident] = updated
-    block = "\n".join(f"[^{ident}]: {notes[ident]}" for ident in order)
-    return body.rstrip() + ("\n\n" + block + "\n" if block else "\n")
+    for ident in drop:
+        body = body.replace(f"[^{ident}]", "")
+        notes.pop(ident, None)
+    body = re.sub(r" {2,}", " ", body)
+    kept = [ident for ident in order if ident in notes]
+    block = "\n".join(f"[^{ident}]: {notes[ident]}" for ident in kept)
+    from build_canon import assign_chapter_letters
+    text = body.rstrip() + ("\n\n" + block + "\n" if block else "\n")
+    return assign_chapter_letters(text)
 
 
 def apply_tree(canon: Path = CANON) -> int:

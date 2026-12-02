@@ -58,7 +58,7 @@ MARK = {"sbl": "‹SBL›", "order": "«", "ne": "〈NE〉", "byz": "⧼BYZ⧽"}
 CORRECTIONS = (
     (
         "BYZ and TR εὐλογεῖτε τοὺς καταρωμένους ὑμᾶς, καλῶς ποιεῖτε τοῖς μισοῦσιν ὑμᾶς, καὶ προσεύχεσθε ὑπὲρ τῶν ἐπηρεαζόντων ὑμᾶς, καὶ διωκόντων ὑμᾶς·",
-        "BYZ εὐλογεῖτε τοὺς καταρωμένους ὑμᾶς, καλῶς ποιεῖτε τοῖς μισοῦσιν ὑμᾶς, καὶ προσεύχεσθε ὑπὲρ τῶν ἐπηρεαζόντων ὑμᾶς, καὶ διωκόντων ὑμᾶς. TR reads the same, with τούς μισοῦντας in place of τοῖς μισοῦσιν.",
+        "BYZ εὐλογεῖτε τοὺς καταρωμένους ὑμᾶς, καλῶς ποιεῖτε τοῖς μισοῦσιν ὑμᾶς, καὶ προσεύχεσθε ὑπὲρ τῶν ἐπηρεαζόντων ὑμᾶς, καὶ διωκόντων ὑμᾶς. TR reads the same, with τοὺς μισοῦντας in place of τοῖς μισοῦσιν.",
     ),
     (
         "SBL and TR ἄγγελοι θεοῦ; BYZ ἄγγελοι τοῦ θεοῦ",
@@ -199,6 +199,98 @@ def _has_phrase(note: str, phrase: list[str]) -> bool:
     return f" {blob} " in f" {' '.join(folded(note))} "
 
 
+# A single καί or αὐτοῖς at the edge of the next verse is usually a
+# different occurrence, not a verse number that moved.
+_BOUNDARY_SHORT = {
+    "και", "δε", "τε", "γαρ", "ουν", "αλλα", "μη", "ου", "ουκ", "ουχ",
+    "ο", "η", "το", "τον", "την", "του", "της", "των", "τω",
+    "αυτος", "αυτον", "αυτου", "αυτη", "αυτην", "αυτοις", "αυταις",
+    "θεος", "θεου", "θεον", "θεω",
+}
+
+
+def _same_spelling(left: list[str], right: list[str]) -> bool:
+    """Folded words match. One extra nu, as in Ἰωάννης and Ἰωάνης, still matches."""
+    if len(left) != len(right):
+        return False
+    for a, b in zip(left, right):
+        if a == b or a.replace("νν", "ν") == b.replace("νν", "ν"):
+            continue
+        return False
+    return True
+
+
+def _edge_word(word: str) -> bool:
+    """A conjunction the diff can slide to either side of an omission."""
+    return fold(word) == "και" or word in {"ἢ", "ἤ"}
+
+
+def _trim_edge(words: list[str]) -> list[str]:
+    out = list(words)
+    if len(out) >= 2 and _edge_word(out[0]):
+        out = out[1:]
+    if len(out) >= 2 and _edge_word(out[-1]):
+        out = out[:-1]
+    return out
+
+
+def _omission_already_noted(texts, quoted: list[str]) -> bool:
+    """The same words are already named, apart from a καί or ἢ the diff slid."""
+    trimmed = _trim_edge(quoted)
+    if len(trimmed) == len(quoted) or not trimmed:
+        return False
+    wanted = [fold(word) for word in trimmed]
+    return any(_ne_lacks(text, wanted) for text in texts)
+
+
+def _moved_verse(
+    nestle: dict, usfm: str, chapter: int, verse: int, words: list[str]
+) -> int | None:
+    """The verse where Nestle prints this phrase, when only the number moved."""
+    folded = [fold(word) for word in words if fold(word)]
+    if not folded:
+        return None
+    if len(folded) == 1 and (
+        len(folded[0]) < 8 or folded[0] in _BOUNDARY_SHORT
+    ):
+        return None
+    width = len(folded)
+    for delta in (-1, 1):
+        other = nestle.get((usfm, chapter, verse + delta))
+        if not other:
+            continue
+        edge = [fold(word) for word in other]
+        piece = edge[-width:] if delta < 0 else edge[:width]
+        if _same_spelling(piece, folded):
+            return verse + delta
+    return None
+
+
+def _paragraph_between(chunk: str, words: list[str]) -> bool:
+    """True when a blank line falls inside this sequence of words.
+
+    Consecutive surface words can still be two readings. Revelation 22:21
+    keeps ἁγίων and Ἀμήν on opposite sides of a paragraph, and each already
+    has its own note.
+    """
+    pos = 0
+    start = None
+    end = None
+    for word in words:
+        pattern = re.compile(
+            rf"(?<![\u0370-\u03FF\u1F00-\u1FFF]){re.escape(word)}"
+            rf"(?![\u0370-\u03FF\u1F00-\u1FFF])"
+        )
+        match = pattern.search(chunk, pos)
+        if match is None:
+            return False
+        if start is None:
+            start = match.start()
+        end = match.end()
+        pos = match.end()
+    return start is not None and end is not None and "\n\n" in chunk[start:end]
+
+
 def _ne_clause(kind: str, surface: list[str]) -> str:
     text = " ".join(surface)
     if kind == "insert":
@@ -278,7 +370,11 @@ def reconcile_spelling(body: str, notes: dict[str, str], usfm: str, chapter: int
         if twin is not None and unicodedata.normalize("NFC", twin) == unicodedata.normalize("NFC", word):
             drop.append(ident)
             continue
-        if twin is not None and fold(twin) == fold(word):
+        if twin is not None and (
+            fold(twin) == fold(word) or movable_nu(fold(twin), fold(word))
+        ):
+            # The aligned Nestle word differs by accent or by a nu.
+            # ἀγαπῶν / ἀγαπῶ is the second case and is not the same form.
             clause = f"NE reads {twin}."
             if clause not in text:
                 rest = f"{rest} {clause}".strip() if rest else clause
@@ -408,6 +504,9 @@ def strip_sigla(chunk: str, usfm: str, chapter: int, verse: int, notes: dict[str
             return inner
         if not words:
             return inner
+        # Guillemets around every word of the verse do not name a reading.
+        if kind == "sbl" and folded(inner) == folded(re.sub(r"[‹›]", "", chunk)):
+            return inner
         for text in verse_notes(notes, usfm, chapter, verse).values():
             if _has_phrase(text, folded(inner)):
                 return inner
@@ -437,7 +536,11 @@ def add_nestle(chunk: str, usfm: str, chapter: int, verse: int, nestle: dict, no
             and _has_phrase(text, folded(chunk))
             for text in here.values()
         ):
-            clauses.append(_ne_clause("insert", body_words))
+            moved = _moved_verse(nestle, usfm, chapter, verse, body_words)
+            if moved:
+                clauses.append(f"NE has these words in verse {moved}.")
+            else:
+                clauses.append(_ne_clause("insert", body_words))
     else:
         ne_count: dict[str, int] = {}
         for word in nestle_words:
@@ -488,6 +591,10 @@ def add_nestle(chunk: str, usfm: str, chapter: int, verse: int, nestle: dict, no
                         continue
                     kind, quoted = "replace", window
                     folded_quoted = [fold(word) for word in quoted]
+            if kind == "insert" and len(quoted) >= 2 and _paragraph_between(chunk, quoted):
+                continue
+            if kind == "insert" and _omission_already_noted(here.values(), quoted):
+                continue
             if any(_recorded(text, kind, folded_quoted) for text in here.values()):
                 continue
             # A note that already quotes the words can take the Nestle clause.
@@ -495,7 +602,25 @@ def add_nestle(chunk: str, usfm: str, chapter: int, verse: int, nestle: dict, no
                 (ident for ident, text in here.items() if _has_phrase(text, folded_quoted)),
                 None,
             )
-            clause = _ne_clause(kind, quoted)
+            moved = (
+                _moved_verse(nestle, usfm, chapter, verse, quoted)
+                if kind == "insert"
+                else None
+            )
+            if moved and host and f"verse {moved}" in notes[host]:
+                if "NE does too." not in notes[host]:
+                    base = notes[host].rstrip()
+                    if base and not base.endswith("."):
+                        base += "."
+                    notes[host] = f"{base} NE does too."
+                continue
+            if moved:
+                if len(quoted) == 1:
+                    clause = f"NE has this word in verse {moved}."
+                else:
+                    clause = f"NE has these words in verse {moved}."
+            else:
+                clause = _ne_clause(kind, quoted)
             if host and clause not in notes[host]:
                 base = notes[host].rstrip()
                 if base and not base.endswith("."):
