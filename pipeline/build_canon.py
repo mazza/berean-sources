@@ -59,6 +59,21 @@ _CITATION = re.compile(
 )
 
 
+_BOOK = (
+    r"(?:[1-3] )?(?:Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|"
+    r"Judges|Ruth|Samuel|Kings|Chronicles|Ezra|Nehemiah|Esther|Job|"
+    r"Psalm|Psalms|Proverbs|Ecclesiastes|Song of Solomon|Isaiah|Jeremiah|"
+    r"Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|"
+    r"Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|"
+    r"Luke|John|Acts|Romans|Corinthians|Galatians|Ephesians|Philippians|"
+    r"Colossians|Thessalonians|Timothy|Titus|Philemon|Hebrews|James|"
+    r"Peter|Jude|Revelation)"
+)
+_FIRST_REF = rf"{_BOOK} \d+(?::\d+(?:[-–]\d+)?)?(?:,\s*\d+(?::\d+(?:[-–]\d+)?)?)*"
+_NEXT_REF = rf"(?:{_BOOK} )?\d+(?::\d+(?:[-–]\d+)?)?(?:,\s*\d+(?::\d+(?:[-–]\d+)?)?)*"
+_REFS = re.compile(rf"^(?P<refs>{_FIRST_REF}(?:;\s*{_NEXT_REF})*)(?P<rest>.*)$")
+
+
 def english_edition_note(text: str) -> bool:
     """True when the note explains the English edition, not the line.
 
@@ -66,7 +81,64 @@ def english_edition_note(text: str) -> bool:
     in the verse. A note that names another text, or cites a passage, stays.
     """
     text = text.strip()
+    if text.startswith((
+        "Some translators",
+        "Most translators",
+        "Some texts continue",
+        "Some texts break",
+        "MT; or ",
+    )):
+        return True
     return not (_TEXTUAL_NOTE.match(text) or _CITATION.match(text))
+
+
+# Readings whose Hebrew is already in this edition. LXX stays in English
+# until that text is available. A gloss is not turned back into Hebrew.
+_OT_READINGS = {
+    "Some Hebrew manuscripts <i>Abdon</i>; see Joshua 21:30.": (
+        "Some MT manuscripts read עַבְדּוֹן. See Joshua 21:30."
+    ),
+    "Many Hebrew manuscripts (see also Psalm 18:10); most Hebrew manuscripts <i>He was seen</i>": (
+        "Many MT manuscripts read וַיֵּדֶא. See Psalm 18:10. Most MT manuscripts read וַיֵּרָא."
+    ),
+    "Some Hebrew manuscripts; MT <i>Hilez</i>; parallel text at Joshua 21:15 <i>Holon</i>": (
+        "MT reads חִילֵז. Joshua 21:15 reads חֹלֹן."
+    ),
+    "Some manuscripts omit this question.": (
+        "Some manuscripts do not include הֲיַסְגִּרֻנִי בַעֲלֵי קְעִילָה בְיָדוֹ."
+    ),
+    "Some manuscripts <i>For this is like the waters of Noah</i>": (
+        "Some manuscripts read כִּימֵי. MT reads כִּי־מֵי."
+    ),
+    "Job 38:3 and Job 40:7": "Quotes Job 38:3 and Job 40:7.",
+}
+
+
+def polish_note(text: str) -> str:
+    """Keep cross-references in English and mark a source as a quotation.
+
+    ``Cited in Romans 4:17`` stays. ``Isaiah 7:14`` becomes
+    ``Quotes Isaiah 7:14.`` A witness reading is not rewritten here: that
+    wording has to come from the witness's own text.
+    """
+    text = re.sub(r"\s+", " ", text.strip())
+    if text in _OT_READINGS:
+        return _OT_READINGS[text]
+    if text.startswith(("Cited in ", "See ", "cf. ")):
+        return text if text.endswith(".") else text + "."
+    match = _REFS.match(text)
+    if match is None:
+        return text
+    refs, rest = match.group("refs"), match.group("rest")
+    if rest.startswith("."):
+        body = f"Quotes {refs}{rest}"
+    elif rest.startswith(";"):
+        body = f"Quotes {refs}{rest}"
+    elif rest == "":
+        body = f"Quotes {refs}."
+    else:
+        return text
+    return body if body.endswith(".") else body + "."
 
 
 def footnote_id(match: re.Match[str]) -> str:
@@ -114,7 +186,7 @@ def record_definition(defined: re.Match[str]) -> None:
     if english_edition_note(note):
         ENGLISH_NOTES.add(ident)
         return
-    DEFINITIONS[ident] = note
+    DEFINITIONS[ident] = polish_note(note)
 
 
 def chapters_of(text: str) -> list[tuple[object, int, list[str]]]:
