@@ -92,8 +92,8 @@ def english_edition_note(text: str) -> bool:
     return not (_TEXTUAL_NOTE.match(text) or _CITATION.match(text))
 
 
-# Readings whose Hebrew is already in this edition. LXX stays in English
-# until that text is available. A gloss is not turned back into Hebrew.
+# Readings whose Hebrew is already in this edition. A gloss is not turned
+# back into Hebrew. LXX Greek is quoted from Swete in lxx_swete.tsv.
 _OT_READINGS = {
     "Some Hebrew manuscripts <i>Abdon</i>; see Joshua 21:30.": (
         "Some MT manuscripts read עַבְדּוֹן. See Joshua 21:30."
@@ -114,14 +114,145 @@ _OT_READINGS = {
 }
 
 
-def polish_note(text: str) -> str:
+_WITNESS_ORDER = (
+    ("DSS", r"\bDSS\b"),
+    ("SP", r"\bSP\b"),
+    ("Syriac", r"\bSyriac\b"),
+    ("Vulgate", r"\bVulgate\b"),
+    ("Targum", r"\bTargum\b"),
+    ("Arabic", r"\bArabic\b"),
+)
+
+
+def load_lxx_swete() -> dict[str, tuple[str, bool, bool]]:
+    """Swete's Greek for an LXX note, keyed by the source footnote id.
+
+    The Greek was read from Swete. ``absent`` means that Greek is what
+    Swete prints where the English gloss is not in his text. ``omit``
+    means Swete's text does not include the phrase.
+    """
+    path = Path(__file__).resolve().parent / "lxx_swete.tsv"
+    table: dict[str, tuple[str, bool, bool]] = {}
+    for line in path.read_text(encoding="utf-8").splitlines()[1:]:
+        if not line.strip():
+            continue
+        ident, greek, absent, omit = line.split("\t")
+        if greek:
+            table[ident] = (greek, absent == "1", omit == "1")
+    return table
+
+
+LXX_SWETE = load_lxx_swete()
+
+
+def _finish_clause(bit: str) -> str:
+    bit = re.sub(r"\s+", " ", bit).strip(" ,;")
+    if not bit:
+        return ""
+    if bit[0].islower():
+        bit = bit[0].upper() + bit[1:]
+    return bit if bit.endswith(".") else bit + "."
+
+
+def _english_list(names: list[str]) -> str:
+    if not names:
+        return ""
+    if len(names) == 1:
+        return names[0]
+    if len(names) == 2:
+        return f"{names[0]} and {names[1]}"
+    return ", ".join(names[:-1]) + ", and " + names[-1]
+
+
+def _citation_bits(plain: str) -> list[str]:
+    found: list[str] = []
+    cited = re.search(r"(?i)\bcited in\s+(.+?)(?:\.|$)", plain)
+    if cited:
+        found.append(_finish_clause("Cited in " + cited.group(1)))
+    also = re.search(
+        r"(?i)\balso in verses?\s+\d+(?:\s*(?:,|and)\s*\d+)*",
+        plain,
+    )
+    if also:
+        found.append(_finish_clause(also.group(0)))
+    for match in re.finditer(r"(?i)\bsee(?: also)?\b\s+([^.;()]+)", plain):
+        chunk = re.sub(
+            r"(?i)\b(?:LXX|SP|Syriac|Vulgate|DSS|Targum(?: Yonaton)?|"
+            r"Arabic|Hebrew|MT)\b",
+            " ",
+            match.group(0),
+        )
+        chunk = re.sub(r"\s+", " ", chunk).strip(" ,")
+        chunk = re.sub(r"(?i)^(see(?: also)?)\s+(?:and\s+)+", r"\1 ", chunk)
+        if not re.search(r"\d", chunk) or not chunk.lower().startswith("see"):
+            continue
+        found.append(_finish_clause(chunk))
+    parallel = re.search(r"(?i)parallel text at\s+([^.;]+)", plain)
+    if parallel:
+        found.append(_finish_clause("See " + parallel.group(1)))
+    total = re.search(r"(?i)see the total in verse \d+", plain)
+    if total:
+        found.append(_finish_clause(total.group(0)))
+    unique: list[str] = []
+    for bit in found:
+        if bit and bit not in unique:
+            unique.append(bit)
+    return unique
+
+
+def _commentary_bits(plain: str) -> list[str]:
+    found: list[str] = []
+    note = re.search(r"Note that .+", plain)
+    if note:
+        found.append(_finish_clause(note.group(0)))
+    probably = re.search(r"probably including [^.;]+", plain)
+    if probably:
+        found.append(_finish_clause(probably.group(0)))
+    return [bit for bit in found if bit]
+
+
+def lxx_note(text: str, greek: str, absent: bool, omit: bool) -> str:
+    """Quote Swete and keep the cross-reference in English.
+
+    SP, Syriac, Vulgate, and the other witnesses stay named. Their
+    wording is not invented from the English gloss. When Swete does not
+    have that gloss, only Swete's own Greek is quoted.
+    """
+    plain = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text)).strip()
+    if omit:
+        head = f"LXX does not include {greek}."
+        names: list[str] = []
+    else:
+        head = f"LXX reads {greek}."
+        names = []
+        if not absent:
+            names = [
+                label
+                for label, pattern in _WITNESS_ORDER
+                if re.search(pattern, plain)
+            ]
+    parts: list[str] = []
+    listed = _english_list(names)
+    if listed:
+        parts.append(listed + ".")
+    parts.append(head)
+    parts.extend(_citation_bits(plain))
+    parts.extend(_commentary_bits(plain))
+    return " ".join(parts)
+
+
+def polish_note(text: str, ident: str = "") -> str:
     """Keep cross-references in English and mark a source as a quotation.
 
     ``Cited in Romans 4:17`` stays. ``Isaiah 7:14`` becomes
-    ``Quotes Isaiah 7:14.`` A witness reading is not rewritten here: that
-    wording has to come from the witness's own text.
+    ``Quotes Isaiah 7:14.`` LXX Greek comes from Swete. Another witness
+    is not given wording this edition does not have.
     """
     text = re.sub(r"\s+", " ", text.strip())
+    lxx = LXX_SWETE.get(ident)
+    if lxx is not None:
+        greek, absent, omit = lxx
+        return lxx_note(text, greek, absent, omit)
     if text in _OT_READINGS:
         return _OT_READINGS[text]
     if text.startswith(("Cited in ", "See ", "cf. ")):
@@ -186,7 +317,7 @@ def record_definition(defined: re.Match[str]) -> None:
     if english_edition_note(note):
         ENGLISH_NOTES.add(ident)
         return
-    DEFINITIONS[ident] = polish_note(note)
+    DEFINITIONS[ident] = polish_note(note, ident)
 
 
 def chapters_of(text: str) -> list[tuple[object, int, list[str]]]:

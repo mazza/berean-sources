@@ -18,8 +18,10 @@ The footnotes use the abbreviations Berean prints with the Berean Standard Bible
 | TR | Scrivener’s Textus Receptus<br>Stephanus Textus Receptus |
 | DSS | Dead Sea Scrolls |
 | MT | Hebrew Masoretic Text: Westminster Leningrad Codex<br>Hebrew Masoretic Text: Biblia Hebraica Stuttgartensia |
-| LXX | Greek OT Septuagint: Rahlfs-Hanhart Septuaginta<br>Greek OT Septuagint: Swete's Septuagint |
+| LXX | Greek OT Septuagint: Swete's Septuagint |
 | SP | Samaritan Pentateuch |
+
+Where a note quotes the LXX, the Greek is Henry Barclay Swete's text. Rahlfs is not quoted.
 
 Abbreviations added in this edition:
 
