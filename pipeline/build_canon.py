@@ -145,6 +145,35 @@ def load_lxx_swete() -> dict[str, tuple[str, bool, bool]]:
 LXX_SWETE = load_lxx_swete()
 
 
+def load_lxx_locus() -> dict[str, str]:
+    """Swete's printed reference when it is not this edition's verse.
+
+    The address is the verse number in Swete's text. A Hebrew number
+    that Swete prints only in parentheses is not included.
+    """
+    path = Path(__file__).resolve().parent / "lxx_locus.tsv"
+    table: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines()[1:]:
+        if not line.strip():
+            continue
+        ident, ref = line.split("\t")
+        table[ident] = ref
+    return table
+
+
+LXX_LOCUS = load_lxx_locus()
+
+
+def apply_lxx_locus(text: str, ident: str) -> str:
+    ref = LXX_LOCUS.get(ident)
+    if not ref or not re.search(r"\bLXX\b", text):
+        return text
+    marked = f"LXX ({ref})"
+    if marked in text:
+        return text
+    return re.sub(r"\bLXX\b", marked, text, count=1)
+
+
 def _finish_clause(bit: str) -> str:
     bit = re.sub(r"\s+", " ", bit).strip(" ,;")
     if not bit:
@@ -252,24 +281,22 @@ def polish_note(text: str, ident: str = "") -> str:
     lxx = LXX_SWETE.get(ident)
     if lxx is not None:
         greek, absent, omit = lxx
-        return lxx_note(text, greek, absent, omit)
-    if text in _OT_READINGS:
-        return _OT_READINGS[text]
-    if text.startswith(("Cited in ", "See ", "cf. ")):
-        return text if text.endswith(".") else text + "."
-    match = _REFS.match(text)
-    if match is None:
-        return text
-    refs, rest = match.group("refs"), match.group("rest")
-    if rest.startswith("."):
-        body = f"Quotes {refs}{rest}"
-    elif rest.startswith(";"):
-        body = f"Quotes {refs}{rest}"
-    elif rest == "":
-        body = f"Quotes {refs}."
+        text = lxx_note(text, greek, absent, omit)
+    elif text in _OT_READINGS:
+        text = _OT_READINGS[text]
+    elif text.startswith(("Cited in ", "See ", "cf. ")):
+        text = text if text.endswith(".") else text + "."
     else:
-        return text
-    return body if body.endswith(".") else body + "."
+        match = _REFS.match(text)
+        if match is not None:
+            refs, rest = match.group("refs"), match.group("rest")
+            if rest.startswith(".") or rest.startswith(";"):
+                text = f"Quotes {refs}{rest}"
+                if not text.endswith("."):
+                    text += "."
+            elif rest == "":
+                text = f"Quotes {refs}."
+    return apply_lxx_locus(text, ident)
 
 
 def footnote_id(match: re.Match[str]) -> str:

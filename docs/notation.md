@@ -21,7 +21,7 @@ The footnotes use the abbreviations Berean prints with the Berean Standard Bible
 | LXX | Greek OT Septuagint: Swete's Septuagint |
 | SP | Samaritan Pentateuch |
 
-Where a note quotes the LXX, the Greek is Henry Barclay Swete's text. Rahlfs is not quoted.
+Where a note quotes the LXX, the Greek is Henry Barclay Swete's text. Rahlfs is not quoted. When Swete's verse is not the verse of this edition, the note names Swete's reference, as in `LXX (Psalm 31:2)` or `LXX (3 Kingdoms 8:53)`. 1–2 Samuel are 1–2 Kingdoms, and 1–2 Kings are 3–4 Kingdoms. Ezra and Nehemiah are 2 Esdras. A Hebrew number that Swete prints only in parentheses is not that reference.
 
 Abbreviations added in this edition:
 
