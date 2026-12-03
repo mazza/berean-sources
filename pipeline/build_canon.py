@@ -8,8 +8,9 @@ edit a Hebrew word. After the chapters are written it calls
 apply_less_exotic.py, which may move a Byzantine or Textus Receptus
 reading quoted in a Greek footnote into the line, and then
 apply_red_speech.py, which keeps a red span inside one verse and
-leaves the narrator's asides outside it. Running this script again
-repeats both steps from prepared/. It also:
+leaves the narrator's asides outside it, and apply_psalm_superscription.py,
+which sets a psalm dedication on its own italic line. Running this script
+again repeats those steps from prepared/. It also:
 
 - puts each chapter in canon/NN-BBB/CC.md
 - turns a Berean section heading into a Markdown heading, with the
@@ -641,6 +642,7 @@ def main() -> int:
     from apply_plain_notes import apply_tree as apply_plain  # noqa: E402
     from apply_brackets import apply_tree as apply_brackets  # noqa: E402
     from apply_red_speech import apply_tree as apply_red  # noqa: E402
+    from apply_psalm_superscription import apply_tree as apply_psalms  # noqa: E402
     from greek_orthography import apply_late_notes, apply_reading_orthography  # noqa: E402
 
     swapped = apply_tree()
@@ -662,6 +664,7 @@ def main() -> int:
             path.write_text(revised, encoding="utf-8")
             late += 1
     reddened = apply_red()
+    psalms = apply_psalms()
     print(f"chapters {written}", file=sys.stderr)
     print(
         f"less-exotic {sum(' edit ' in f' {line}' for line in swapped)}",
@@ -673,6 +676,7 @@ def main() -> int:
     print(f"brackets {brackets}", file=sys.stderr)
     print(f"late-notes {late}", file=sys.stderr)
     print(f"red-speech {reddened}", file=sys.stderr)
+    print(f"psalm-superscription {psalms}", file=sys.stderr)
     return 0
 
 
