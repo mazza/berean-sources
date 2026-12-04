@@ -4,12 +4,14 @@
 English numbering puts the dedication inside verse 1. The layout then
 prints that dedication on the ``**1**`` line and continues the verse in
 the poetry without another number, so the dedication looks like the
-verse. This step lifts the dedication into one italic line and puts
-``**1**`` on the first line of the psalm. It does not add, drop, or
-reorder a Hebrew word.
+verse. This step lifts the dedication into one italic heading and puts
+``**1**`` on the first line of the psalm. A heading is not verse text.
+A loose italic paragraph is, and readers were taking that paragraph as
+the opening of verse 1. The step does not add, drop, or reorder a
+Hebrew word.
 
 ``build_canon.py`` calls this after the chapters are written. A second
-run finds the dedication already italic and leaves the file as it is.
+run finds the dedication already marked and leaves the file as it is.
 The cut for each psalm is the number of words in the dedication, counted
 across the prose line and any poetry lines that still belong to it.
 """
@@ -43,6 +45,8 @@ CUT = {
 
 NEXT_VERSE = re.compile(r"\*\*(?:[2-9]|\d{2,})\*\*")
 INDENT = re.compile(r"^(>\s*(?:&nbsp;)*)(.*)$")
+# A loose *...* paragraph is read as the opening of verse 1. A heading is not.
+ITALIC_LINE = re.compile(r"^\*([^*]+)\*$")
 
 
 def _tokens(line: str) -> list[str]:
@@ -54,6 +58,31 @@ def _tokens(line: str) -> list[str]:
 
 def _words(text: str) -> list[str]:
     return re.sub(r"\[\^[^\]]+\]", "", text).split()
+
+
+def _before_verse_one(lines: list[str], index: int) -> bool:
+    """True when the next text is the poetry line that opens verse 1."""
+    nxt = index + 1
+    while nxt < len(lines) and not lines[nxt].strip():
+        nxt += 1
+    if nxt >= len(lines) or not lines[nxt].startswith(">"):
+        return False
+    return "**1**" in lines[nxt]
+
+
+def mark_superscription(text: str) -> str:
+    """Keep a dedication in italics, and out of the verse paragraph."""
+    lines = text.splitlines()
+    changed = False
+    for index, line in enumerate(lines):
+        match = ITALIC_LINE.match(line.strip())
+        if match is None or not _before_verse_one(lines, index):
+            continue
+        lines[index] = f"#### <i>{match.group(1).strip()}</i>"
+        changed = True
+    if not changed:
+        return text
+    return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
 
 
 def apply_text(text: str, chapter: int) -> str:
@@ -114,7 +143,7 @@ def apply_text(text: str, chapter: int) -> str:
             block.append("> &nbsp;&nbsp;&nbsp;&nbsp;<br>")
             by_line[len(block) - 1] = carried
     first_body = min(by_line)
-    new_block = [f"*{' '.join(title)}*"]
+    new_block = [f"#### <i>{' '.join(title)}</i>"]
     for offset in range(1, len(block)):
         line = block[offset]
         if not line.startswith(">"):
@@ -129,7 +158,8 @@ def apply_text(text: str, chapter: int) -> str:
         br = "<br>" if "<br>" in line else ""
         new_block.append(f"{indent}{body}{br}")
     lines[start:last] = new_block
-    return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
+    lifted = "\n".join(lines) + ("\n" if text.endswith("\n") else "")
+    return mark_superscription(lifted)
 
 
 def apply_tree(psalms: Path = PSALMS) -> int:
@@ -137,7 +167,7 @@ def apply_tree(psalms: Path = PSALMS) -> int:
     for path in sorted(psalms.glob("*.md")):
         chapter = int(path.stem)
         original = path.read_text(encoding="utf-8")
-        revised = apply_text(original, chapter)
+        revised = mark_superscription(apply_text(original, chapter))
         if revised != original:
             plain = r"<[^>]+>|&nbsp;|\*\*\d+\*\*|[>*#]"
             before = _words(re.sub(plain, "", original))
