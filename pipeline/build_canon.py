@@ -9,7 +9,7 @@ apply_less_exotic.py, which may move a Byzantine or Textus Receptus
 reading quoted in a Greek footnote into the line, and then
 apply_red_speech.py, which keeps a red span inside one verse and
 leaves the narrator's asides outside it, and apply_psalm_superscription.py,
-which sets a psalm dedication as an italic heading before verse 1. Running this script
+which sets a psalm dedication on its own italic line. Running this script
 again repeats those steps from prepared/. It also:
 
 - puts each chapter in canon/NN-BBB/CC.md
